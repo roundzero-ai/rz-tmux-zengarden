@@ -10,7 +10,7 @@ A clean, modern tmux setup for coding across MacBook Pro, Mac Studio, DGX Spark,
 - **Two-line status bar**: session · agents · CPU · RAM/UMA · GPU · VRAM · clock
 - **Native window tabs** with per-window color cycling and instant updates on switch
 - **Mouse-aware window tabs**: outer tabs stay clickable; inner mouse events still pass through in nested setups
-- **Vim pane navigation**: `Alt+h/j/k/l` (no prefix) or `prefix + h/j/k/l`
+- **Vim pane navigation**: `Option+h/j/k/l`
 - **Smart pane splits**: bottom-quarter and right-third toggles (create or focus)
 - **Nested tmux support**: Option+0 hands all keys to the remote tmux, with a visible REMOTE mode
 - **Links that open**: Option+click, also through ssh and two layers of tmux (tmux 3.4 or newer)
@@ -39,8 +39,8 @@ With several coding agents open, the question is always which one needs you. The
 | `◐` | an agent works in this window |
 | `●` (amber) | it finished or asks something, and you have not looked since |
 
-- `prefix + a` (`Alt+a`) goes to the window that has waited longest; `` prefix + ` `` goes back.
-- `prefix + w` (`Alt+w`) shows all windows with a live preview.
+- `Option+a` goes to the window that has waited longest; `` Option+` `` goes back.
+- `Option+w` shows all windows with a live preview.
 - A tab of an agent is named after its task (the title the agent sets), not `folder>claude`.
 - A command that ran 30 s or longer marks its window too (with tui-zening's shell file).
 
@@ -55,7 +55,7 @@ when the agent runs in a tmux on another machine, and Ghostty asks for attention
 
 ## Machines
 
-`prefix + s` (`Alt+s`) opens a menu of your machines. It goes to the window of that machine, or opens one with `zen ssh`, which
+`Option+s` opens a menu of your machines. It goes to the window of that machine, or opens one with `zen ssh`, which
 tries again by itself after a lost connection (sleep, Wi-Fi, reboot); the tmux over there has kept everything.
 
 The list is `~/.config/zening/machines`, one per line: `[name=]ssh-target`. Without it, the hosts of `~/.ssh/config`. In a shell:

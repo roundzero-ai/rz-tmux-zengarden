@@ -427,6 +427,52 @@ class Mouse(Case):
             wait(lambda: base64.b64encode(url.encode()) in term.seen, "the link in the clipboard")
             self.assertEqual(len(opened()), len(links))
 
+    def test_the_link_under_the_mouse_and_all_of_it(self):
+        s = self.server("wrap", None)
+        (s.home / ".local/bin").mkdir(parents=True)
+        for name in ("open", "xdg-open"):
+            (s.home / ".local/bin" / name).write_text(f'#!/bin/sh\nprintf "%s\\n" "$1" >> {s.home}/opened\n')
+            (s.home / ".local/bin" / name).chmod(0o755)
+        opened = lambda: (s.home / "opened").read_text().splitlines() if (s.home / "opened").exists() else []
+        s.env.pop("SSH_CONNECTION", None)
+        s.start("/bin/sh")
+        s.tmux("set-environment", "DISPLAY", ":9")
+        term = s.attach()
+        s.tmux("set-environment", "DISPLAY", ":9")
+        long = "https://long.example/" + "0123456789" * 45 + "/end"
+        (s.home / "t").write_text(f"sign in: {long} now\n~/p https://a.example/1 and https://b.example/2.\n中文中文中文 https://c.example/3 https://d.example/4\n")
+        s.tmux("send-keys", f"clear; cat {s.home}/t; seq 1 5", "Enter")
+        term.read(1)
+
+        def click(text, offset, url, wide=0):
+            before = len(opened())
+            x, y = self.find(s, text)
+            self.mouse(term, x + offset + wide, y, 8)
+            if url:
+                wait(lambda: len(opened()) > before, f"a link for {text}")
+                self.assertEqual(opened()[-1], url)
+            else:
+                term.read(1)
+                self.assertEqual(len(opened()), before, "between two links")
+
+        click("sign in", 20, long)
+        click("https://b", 2, "https://b.example/2")
+        click("~/p", 5, "https://a.example/1")
+        click(" and ", 2, None)
+        if not re.match(r"3\.[0-4]", s.show("#{version}")):      # those end the row at the first wide sign
+            click("https://d", 1, "https://d.example/4", wide=6)
+            click("https://c", 17, "https://c.example/3", wide=6)
+        # The same while looking back
+        s.tmux("send-keys", "seq 1 80", "Enter")
+        term.read(1)
+        s.tmux("copy-mode")
+        s.tmux("send-keys", "-X", "history-top")
+        start = next(i for i, row in enumerate(s.tmux("capture-pane", "-p", "-S", "-").split("\n")) if "sign in" in row and "echo" not in row)
+        count = len(opened())
+        self.mouse(term, 21, start + 3 + int(s.show("#{pane_top}")), 8)
+        wait(lambda: len(opened()) > count, "the link while looking back")
+        self.assertEqual(opened()[-1], long)
+
     def test_links_that_are_no_web_address_are_not_opened(self):
         s = self.server("evil")
         ran = s.home / "ran"
@@ -601,6 +647,12 @@ sleep 60''')
         wait(lambda: s.show("#{window_name}") == "mini", "the same window")
         self.assertEqual(s.show("#{session_windows}"), "2")
 
+    def test_two_machines_with_the_same_first_name(self):
+        s = self.server("names", None)
+        (s.home / "list").write_text("me@web.alpha.invalid\nme@web.beta.invalid\n\n# x\nme@db.beta.invalid\n192.0.2.7\n")
+        listed = subprocess.run([str(REPO / "scripts/zen.sh"), "list"], env={**s.env, "ZEN_MACHINES": str(s.home / "list")}, capture_output=True, text=True).stdout
+        self.assertEqual(listed, "web.alpha.invalid me@web.alpha.invalid\nweb.beta.invalid me@web.beta.invalid\ndb me@db.beta.invalid\n192.0.2.7 192.0.2.7\n")
+
     def test_ssh_label_is_the_host_not_the_command(self):
         for args, label in (("me@a.invalid", "me@a.invalid"), ("-t -p 22 b.invalid uptime -x", "b.invalid"), ("-o X=1 -tt -i k c", "c")):
             done = subprocess.run(["bash", "-c", f'''ps() {{ echo "7 ssh {args}"; }}; export -f ps; bash {REPO}/scripts/ssh_label.sh 7'''],
@@ -619,6 +671,20 @@ class Status(Case):
         shown = lambda: re.sub(rb"\x1b(\[[0-9;?]*[a-zA-Z]|\(B)", b"", term.seen)
         wait(lambda: b"dir: a b $(touch ran) 'c" in shown(), "the folder in the pane header", 15)
         self.assertEqual([p for p in s.home.rglob("ran")] + [p for p in Path.cwd().glob("ran")], [])
+
+    def test_the_pane_header_never_locks_the_repository(self):
+        """git status writes the index when a file was touched, and a commit at that moment fails."""
+        s = self.server("lock", None)
+        git = lambda *a: subprocess.run(["git", "-C", str(s.home), "-c", "user.name=a", "-c", "user.email=a@b.invalid", *a], env=s.env, check=True, capture_output=True)
+        git("init", "-q")
+        (s.home / "f").write_text("x")
+        git("add", "f")
+        git("commit", "-qm", "x")
+        os.utime(s.home / "f", (1, 1))
+        before = (s.home / ".git/index").stat().st_mtime_ns
+        done = subprocess.run(["bash", str(REPO / "scripts/pane_git.sh"), str(s.home)], env={**s.env, "TMPDIR": str(s.home)}, capture_output=True, text=True)
+        self.assertIn("git:", done.stdout)
+        self.assertEqual((s.home / ".git/index").stat().st_mtime_ns, before)
 
     def test_numbers(self):
         s = self.server("stats", None)
