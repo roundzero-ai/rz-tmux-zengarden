@@ -111,38 +111,59 @@ git_ui() {
     read -rsn1 -t 5
 }
 
+# One line of the keyboard: indent, then "colour|key|what it does" per key. "-" is a key that stays free.
+row() {
+    local indent=$1 spec c k t top='' low=''
+    shift
+    for spec; do
+        IFS='|' read -r c k t <<< "$spec"
+        if [[ "$c" == - ]]; then
+            top+=$'\033[48;5;235m\033[38;5;242m'" $k     "; low+=$'\033[48;5;235m'"       "
+        else
+            top+=$'\033[48;5;'"${c}m"$'\033[38;5;232m\033[1m'" $(pad "$k" 6)"; low+=$'\033[48;5;'"${c}m"$'\033[38;5;232m\033[22m'" $(pad "$t" 6)"
+        fi
+        top+=$'\033[0m '; low+=$'\033[0m '
+    done
+    printf '%s%*s%s\n%s%*s%s\n\n' "$PAD" "$indent" '' "$top" "$PAD" "$indent" '' "$low"
+}
+pad() { local n=$(( $2 - ${#1} )); printf '%s%*s' "$1" $(( n > 0 ? n : 0 )) ''; }
+
 keys() {
-    cat <<'SHEET'
- Alt+key        the tmux in front of you      (Mac: Alt is Option)
- Ctrl+Alt+key   the tmux on the far machine; without one, same as Alt
- F12            all keys to the far one; F12 again to come back
+    local width tab=75 pane=114 go=214 tool=183 far=203 b=$'\033[1m' d=$'\033[2m' n=$'\033[0m'
+    width=$({ stty size < /dev/tty; } 2>/dev/null | cut -d' ' -f2)
+    if (( ${width:-0} >= 114 )); then
+        PAD=$(printf '%*s' $(( (width - 111) / 2 )) '')
+        printf '\n%s%sOption + key%s  the tmux in front of you      %sCtrl + Option + key%s  the one on the remote machine (none there: same as Option)\n\n' "$PAD" "$b" "$n" "$b" "$n"
+        row 0 "$tab|\`|back" "$tab|1|tab 1" "$tab|2|tab 2" "$tab|3|tab 3" "$tab|4|tab 4" "$tab|5|tab 5" "$tab|6|tab 6" "$tab|7|tab 7" "$tab|8|tab 8" "$tab|9|tab 9" "$far|0|REMOTE" "$pane|-|half ↓" "$pane|=|¼ ↓"
+        row 0 "$tab|Tab|next" "$tool|q|leave" "$tab|w|all" "$tool|e|shell" "$tool|r|reload" '-|t' '-|y' '-|u' "$tool|i|keys" '-|o' '-|p' "$tool|[|copy" "$tool|]|paste" "$pane|\\|half →"
+        row 10 "$go|a|agent" "$go|s|server" '-|d' '-|f' "$tool|g|git" "$pane|h|←" "$pane|j|↓" "$pane|k|↑" "$pane|l|→" "$tab|;|◀ tab" "$tab|'|tab ▶"
+        row 14 "$pane|z|zoom" "$pane|x|close" "$tab|c|new" '-|v' '-|b' '-|n' '-|m' "$pane|,|swap ↑" "$pane|.|swap ↓" "$pane|/|⅓ →"
+        printf '%s\033[48;5;%sm\033[38;5;232m Tabs %s  \033[48;5;%sm\033[38;5;232m Panes %s arrows resize   \033[48;5;%sm\033[38;5;232m Go to %s  \033[48;5;%sm\033[38;5;232m Tools %s  \033[48;5;%sm\033[38;5;232m Everything to the remote one, on and off %s\n\n' \
+            "$PAD" $tab "$n" $pane "$n" $go "$n" $tool "$n" $far "$n"
+        printf '%s%sLook at the key:%s  \\ /  stand up, so the new pane is at the side.   - =  lie flat, so it is below.\n' "$PAD" "$b" "$n"
+        printf '%s%sTwo keys side by side:%s  left one goes back, right one forward:  ; %s tab   , . pane   [ ] copy, paste\n\n' "$PAD" "$b" "$n" "'"
+        printf '%s%sTab marks  ● waits for you   ◐ agent works   ! new output   Z zoomed      Without Ghostty: Ctrl+Space, then the key%s\n' "$PAD" "$d" "$n"
+    else
+        cat <<'SHEET'
+ Option+key        the tmux in front of you
+ Ctrl+Option+key   the one on the remote machine
+ 0                 everything to the remote one, on/off
 
- Without Ghostty: Ctrl+Space, then the key (or Ctrl and the key).
+ GO TO   a agent that waits    s server
+ TABS    1-9 go to   Tab next  ` back   w all
+         c new       ; left    ' right
+ PANES   h j k l move focus    arrows resize
+         \ half right          / third right
+         - half below          = quarter below
+         z zoom      x close   , . swap
+ TOOLS   e shell     g git     i these keys
+         [ copy      ] paste
+         r reload    q leave (all keeps running)
 
- AGENTS       a       next window that waits for you  (● in its tab)
-              `       back to the window before
-              w       overview with live preview
-
- MACHINES     s       pick a machine (reconnects by itself)
- TOOLS        g       lazygit here        e       extra shell here
-
- WINDOWS      1-9     go to               Tab     next
-              c       new                 ; '     move left, right
-
- PANES        h j k l move focus          arrows  resize
-              \       split right         -       split below
-              /       third on the right  =       quarter below
-              z       zoom                x       close
-              . ,     swap down, up
-
- TEXT         [       copy mode: v select, y copy     ]  paste
-              drag    copies              Shift+drag  Ghostty's own
-
- r            reload the configuration
- Ctrl+Space d leave tmux (all keeps running)    Ctrl+Space ? this page
-
- Tab marks    ● waits for you   ◐ agent works   ! new output   Z zoomed
+ ● waits for you   ◐ agent works   ! new output
+ Without Ghostty: Ctrl+Space, then the key
 SHEET
+    fi
     [[ -t 0 ]] && read -rsn1
 }
 

@@ -76,7 +76,7 @@ class Keys(Case):
     def test_plain_keys_stay_plain(self):
         """Typing in a shell must not change because the terminal now reports extended keys."""
         plain = {b"a": b"a", b"\r": b"\r", b"\t": b"\t", b"\x7f": b"\x7f", b"\x1b": b"\x1b", b"\x03": b"\x03", b"\x12": b"\x12",
-                 b"\x1b[27;5;99~": b"\x03", b"\x1b[27;5;114~": b"\x12", b"\x1b[27;3;98~": b"\x1bb", b"\x1bp": b"\x1bp", b"\x1bt": b"\x1bt", b"\x1bo": b"\x1bo", b"\x1b[A": b"\x1b[A", b"\x1b[1;5C": b"\x1b[1;5C",
+                 b"\x1b[27;5;99~": b"\x03", b"\x1b[27;5;114~": b"\x12", b"\x1b[27;3;98~": b"\x1bb", b"\x1bp": b"\x1bp", b"\x1b\r": b"\x1b\r", b"\x1bt": b"\x1bt", b"\x1bo": b"\x1bo", b"\x1b[A": b"\x1b[A", b"\x1b[1;5C": b"\x1b[1;5C",
                  "é".encode(): "é".encode(), "修".encode(): "修".encode()}
         for nested in (False, True):
             s = self.server("plain", None)
@@ -100,12 +100,12 @@ class Keys(Case):
         outer, inner = set(), set()
         for combo in ghostty_keys():
             *mods, key = combo.split("+")
-            if key in "123456789" or key == "tab":
+            if key in "1234567890" or key == "tab":
                 continue
             (inner if "ctrl" in mods else outer).add(key)
             want = ("C-" if "ctrl" in mods else "") + names.get(key, key)
-            if want == "C-[" and want not in prefix:
-                want = "Escape"          # the same key to tmux before 3.5; the test below presses it
+            if want not in prefix:          # one key under two names to tmux before 3.5; the tests below press both
+                want = {"C-[": "Escape", "C-i": "Tab"}.get(want, want)
             self.assertIn(want, prefix, combo)
         self.assertEqual(outer, inner, "every Alt key has its Ctrl+Alt twin")
 
@@ -177,7 +177,7 @@ class Keys(Case):
     def test_one_rule_in_all_three_cases(self):
         """Alt: the tmux in front. Ctrl+Alt: the far one, without one the same as Alt. REMOTE: both the far one.
         And no key ever ends up as text in the program."""
-        keys = {k: v for k, v in ghostty_keys().items() if k.split("+")[-1] not in "gesr"}       # popups and menus, see below
+        keys = {k: v for k, v in ghostty_keys().items() if k.split("+")[-1] not in "gesriq0"}       # popups and menus, see below
         plain = {"h": b"h", "l": b"l", **{str(n): b"%d" % n for n in (1, 2, 3)}, "tab": b"\t"}
         keys.update({f"alt+{k}": b"\x1b" + v for k, v in plain.items()})
         keys.update({"ctrl+alt+h": b"\x1b[104;7u", "ctrl+alt+l": b"\x1b[108;7u"})
@@ -241,7 +241,7 @@ class Keys(Case):
         term = s.attach()
         term.read(1)
         for mods in ("alt", "ctrl+alt"):
-            for key, sign, leave in (("s", "mini", b"q"), ("g", "No git repository", b"q"), ("e", "popup-shell", b"exit\r"), ("r", "Config reloaded", b"")):
+            for key, sign, leave in (("s", "mini", b"q"), ("g", "No git repository", b"q"), ("e", "popup-shell", b"exit\r"), ("r", "Config reloaded", b""), ("i", "same as Option", b" ")):
                 with self.subTest(key=f"{mods}+{key}"):
                     term.seen = b""
                     term.send(ghostty_keys()[f"{mods}+{key}"])
@@ -252,6 +252,35 @@ class Keys(Case):
                          or (key == "g" and "lazygit is not installed" in term.seen.decode(errors="replace")), sign)
                     term.send(leave)
                     term.read(0.7)
+
+    def test_ghostty_needs_no_shift_no_prefix_and_no_f_key(self):
+        keys = ghostty_keys()
+        self.assertEqual([k for k in keys if "shift" in k or "space" in k or re.search(r"\+f\d", k) or not re.match("(ctrl\\+)?alt\\+", k)], [])
+        s = self.server("remote")
+        term = s.attach()
+        for key, table in (("alt+0", "off"), ("alt+0", "root"), ("ctrl+alt+0", "off"), ("ctrl+alt+0", "root")):
+            term.send(keys[key])
+            wait(lambda: s.tmux("show-options", "-Aqv", "key-table") == table, f"{key} -> {table}")
+        for key in ("alt+q", "ctrl+alt+q"):
+            term.send(keys[key])
+            wait(lambda: not s.tmux("list-clients"), f"{key} leaves")
+            self.assertEqual(s.show("#{session_windows}", "main"), "1")
+            term = s.attach()
+            term.read(0.5)
+
+    def test_the_key_page_knows_every_key(self):
+        names = {"backslash": "\\", "minus": "-", "equal": "=", "slash": "/", "left_bracket": "[", "right_bracket": "]", "comma": ",", "period": ".",
+                 "backquote": "`", "semicolon": ";", "quote": "'"}
+        used = {names.get(k.split("+")[-1], k.split("+")[-1]) for k in ghostty_keys()} - {"left", "right", "up", "down", "tab"} | set("hjkl")
+        s = self.server("page")
+        text = subprocess.run(["bash", "-c", f"sed -n '/^keys()/,/^}}/p' {s.home}/.tmux/scripts/zen.sh"], capture_output=True, text=True).stdout
+        drawn = {k.replace("\\\\", "\\").replace("\\`", "`") for k in re.findall(r'"\$\w+\|(\S+?)\|', text)}
+        self.assertEqual(used - drawn, set())
+        self.assertEqual(drawn - used, {"Tab"})
+        page = (REPO / "docs/keyboard.html").read_text()
+        self.assertEqual({k for k in used if not k.isdigit() and not re.search(r"""(^|[\s,{])(['"]?)%s\2:\['(tab|pane|go|tool|far)'""" % re.escape(k.replace("\\", "\\\\")), page)}, set())
+        small = subprocess.run([str(s.home / ".tmux/scripts/zen.sh"), "keys"], env=s.env, stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout
+        self.assertEqual({k for k in used if not k.isdigit() and not re.search(rf"(^|\s){re.escape(k)}\s", small)}, set())
 
     def test_a_second_load_adds_nothing(self):
         s = self.server("reload")

@@ -12,8 +12,8 @@ A clean, modern tmux setup for coding across MacBook Pro, Mac Studio, DGX Spark,
 - **Mouse-aware window tabs**: outer tabs stay clickable; inner mouse events still pass through in nested setups
 - **Vim pane navigation**: `Alt+h/j/k/l` (no prefix) or `prefix + h/j/k/l`
 - **Smart pane splits**: bottom-quarter and right-third toggles (create or focus)
-- **Nested tmux support**: F12 toggles key passthrough with visual REMOTE mode dimming
-- **One rule for keys**: `Alt` for the tmux in front of you, `Ctrl+Alt` for the one on the far machine
+- **Nested tmux support**: Option+0 hands all keys to the remote tmux, with a visible REMOTE mode
+- **One rule for keys**: `Alt` for the tmux in front of you, `Ctrl+Alt` for the one on the remote machine
 - **Cross-platform**: Apple Silicon, Jetson/Orin, GB10 UMA, and Linux PCs with discrete NVIDIA GPUs
 
 ## Quick Deploy
@@ -66,11 +66,16 @@ One rule:
 
 | Press | Acts on |
 |---|---|
-| `Alt+key` | the tmux in front of you |
-| `Ctrl+Alt+key` | the tmux on the far machine (over ssh); without one, the same as `Alt+key` |
-| `F12` | REMOTE mode: all keys go to the far tmux, until `F12` again |
+| `Option+key` | the tmux in front of you |
+| `Ctrl+Option+key` | the tmux on the remote machine (over ssh); without one, the same as `Option+key` |
+| `Option+0` | REMOTE mode: all keys go to the remote tmux, until `Option+0` again |
 
-So on a local tab, and in REMOTE mode, `Alt` and `Ctrl+Alt` do the same. On a Mac, Alt is the Option key.
+Nothing else in Ghostty: no prefix, no Shift, no F-key. (Ghostty reloads its own settings with `Cmd+Shift+,`.) Option is Alt on other keyboards. **`Option+i` draws all of it as a keyboard.** `docs/keyboard.html` is the same to click and practise.
+
+Two things to remember it by:
+
+- **The key looks like what it does.** `\` and `/` stand up: the new pane is at the side. `-` and `=` lie flat: it is below.
+- **Of two keys side by side, the left one goes back, the right one forward:** `;` `'` tab, `,` `.` pane, `[` `]` copy and paste.
 
 | Agents, machines, tools | Key | | Windows and panes | Key |
 |---|---|---|---|---|
@@ -82,18 +87,17 @@ So on a local tab, and in REMOTE mode, `Alt` and `Ctrl+Alt` do the same. On a Ma
 | Extra shell in this folder | `e` | | Third on the right / quarter below | `/` / `=` |
 | Copy mode (`v` select, `y` copy) | `[` | | Zoom / close | `z` / `x` |
 | Paste | `]` | | Swap pane down / up | `.` / `,` |
-| Reload the configuration | `r` | | Resize | arrows |
+| Reload tmux | `r` | | Resize | arrows |
+| These keys on one page | `i` | | Leave tmux (all keeps running) | `q` |
 
-Two keys need the prefix: `Ctrl+Space ?` shows all this on one page, `Ctrl+Space d` leaves tmux while everything keeps running.
-
-**In a terminal other than Ghostty** use the prefix: `Ctrl+Space`, then the key; for the far tmux `Ctrl+Space`, then `Ctrl` and the key.
+**In a terminal other than Ghostty**: `Ctrl+Space`, then the key; for the remote tmux `Ctrl+Space`, then `Ctrl` and the key; `F12` for `0`.
 `Alt+1..9`, `Alt+Tab` and `Alt+h/j/k/l` work without it everywhere.
 
 **How it works.** `ghostty-keys.conf` (deployed by tui-zening as `zengarden-keys.conf`) lets Ghostty type the prefix for you. `tmux.conf` looks
-at what the pane runs: ssh, mosh, `zen ssh` or a tmux means there is a far tmux, and the key is passed on to it. A program over ssh with no
-tmux on the far side gets the bare keys; use `Alt` there.
+at what the pane runs: ssh, mosh, `zen ssh` or a tmux means there is a remote tmux, and the key is passed on to it. A program over ssh with no
+tmux on the remote side gets the bare keys; use `Alt` there.
 
-`Shift+Enter` (a new line in an agent's prompt) reaches the agent through both layers.
+A new line in an agent's prompt: `Option+Enter`. `Shift+Enter` reaches the agent through both layers too.
 
 For changes: an action is one variable in `tmux.conf`, bound twice (plain and with Ctrl), with two lines in `ghostty-keys.conf` and one place
 in `zen keys`. No Shift. The tests press every key in the three cases: local, far with REMOTE off, far with REMOTE on.
@@ -118,11 +122,9 @@ Tabs use **native `#{W:...}` tmux format** for instant updates on switch — no 
 - **Click targets**: tabs are wrapped with explicit tmux mouse ranges for reliable click-to-switch behavior
 - **Flags**: `●` waits for you, `◐` agent works, `!` new output (not for agents and ssh, which redraw all the time), `Z` zoomed, `|…` several panes
 
-### REMOTE Mode (F12) Tab Dimming
+### REMOTE mode
 
-When F12 activates REMOTE mode, all outer window tabs dim to grey and the brand pill swaps from blue `≋ ZenGarden` to coral `⇥ REMOTE`. Press F12 again to resume local control.
-
-On a Mac keyboard F12 is the volume key by default: press `fn+F12`, or turn on "Use F1, F2, etc. keys as standard function keys" in System Settings → Keyboard.
+In REMOTE mode (`Option+0`, or F12) all outer window tabs dim to grey and the brand pill swaps from blue `≋ ZenGarden` to coral `⇥ REMOTE`. The same key again brings you back.
 
 | Element | Normal mode | REMOTE mode |
 |---|---|---|

@@ -43,10 +43,11 @@ A binding change is not done until all of these (all in this repo) agree:
 2. `ghostty-keys.conf` — `Alt+...` and `Ctrl+Alt+...`. CSI u encoding: prefix is
    `\x1b[32;5u` (Ctrl+Space); modifier math Ctrl=4, Alt=2, base=1 →
    Ctrl=`;5u`, Ctrl+Alt=`;7u`.
-3. `README.md` (one table) and the key sheet in `scripts/zen.sh` (`prefix ?`).
+3. `README.md` (one table) and the key sheet in `scripts/zen.sh` (`Option+i`).
 
 The rule, which has no exceptions: Alt = the tmux in front; Ctrl+Alt = the far
-one, without one the same as Alt; F12 = everything to the far one. The tests
+one, without one the same as Alt; Alt+0 (F12) = everything to the far one. In
+Ghostty nobody may need the prefix, Shift or an F-key. The tests
 press every key in all three cases.
 
 Keys to leave alone, because shells and agents use them: Alt+b/f/d/t/o/p/v/m,
@@ -54,7 +55,7 @@ Alt+Enter.
 
 Style rules:
 
-- No bindings that require `Shift` for normal use; prefer letters, arrows,
+- No bindings that require `Shift`; use letters, digits, arrows,
   unshifted punctuation.
 - Document tmux-native behavior first; Ghostty is a convenience alias layer.
 

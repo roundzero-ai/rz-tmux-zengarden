@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Option key map</title>
+<meta name="claude:search" content="An interactive keyboard that shows every tmux ZenGarden shortcut in Ghostty. Pick local tab, remote tab or REMOTE mode to see where Option and Ctrl+Option act, tap a key to see what it does, then practise with a quiz. Coloured keycaps with small pictures; a keyboard cheat sheet and shortcut trainer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191a1d);--ink:light-dark(#1b1c1f,#f3f3f1);--soft:light-dark(#5b5e66,#b4b6bd);--case:light-dark(#d3d6da,#34363c);--cap:light-dark(#f8f8f7,#4a4d55);--idle:light-dark(#777b84,#a3a6ae);
+--tab:light-dark(#7cc0ff,#7cc0ff);--pane:light-dark(#7fd99a,#7fd99a);--go:light-dark(#ffc14d,#ffc14d);--tool:light-dark(#cfa8ff,#cfa8ff);--far:light-dark(#ff7d72,#ff7d72);--on:#16171a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.5 Nunito,"Arial Rounded MT Bold",system-ui,sans-serif;overflow-x:clip}
+section,header{padding:28px max(4vw,16px);max-width:1240px;margin:auto}
+header{padding-bottom:8px}
+h1{font-weight:900;font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 10px}h2{font-weight:900;font-size:26px;line-height:1.15;margin:0 0 14px}p{margin:0;max-width:66ch}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 12px}
+.modes button{min-height:44px;padding:8px 16px;border-radius:12px;background:var(--case)}
+.modes [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.reach{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:12px}
+.reach div{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;font-size:17px}
+kbd{font:inherit;font-weight:700;background:var(--cap);border-radius:7px;padding:3px 9px;flex:none;box-shadow:0 2px 0 light-dark(#a9adb4,#191a1d),0 0 0 1px light-dark(#c3c6cc,#5c5f68);white-space:nowrap}
+.board{container-type:inline-size;background:var(--case);border-radius:clamp(10px,2vw,22px);padding:clamp(7px,1.4vw,18px);box-shadow:inset 0 1px 0 light-dark(#fff,#50535b),0 10px 0 light-dark(#b3b7bd,#0e0f11);margin-bottom:30px}
+.row{display:flex;gap:.7cqw;margin-bottom:.7cqw}.row:last-child{margin:0}
+.k{flex:1 1 0;height:clamp(44px,8cqw,86px);border-radius:clamp(5px,.9cqw,11px);padding:.5cqw .6cqw;background:var(--cap);color:var(--idle);display:flex;flex-direction:column;align-items:center;justify-content:space-between;line-height:1.05;box-shadow:0 .3cqw 0 light-dark(#0002,#0007);overflow:hidden}
+.k b{font-weight:900;font-size:clamp(13px,2.1cqw,23px)}.k i{font-style:normal;font-size:13px;white-space:nowrap}
+.k svg{width:min(76%,38px);height:auto;stroke:currentColor;fill:none;stroke-width:2}
+.k.u{color:var(--on)}.tab{background:var(--tab)}.pane{background:var(--pane)}.go{background:var(--go)}.tool{background:var(--tool)}.far{background:var(--far)}
+.k.sel{outline:3px solid var(--ink);outline-offset:1px}.k.mod{background:var(--ink);color:var(--bg)}.k.hit{transform:translateY(2px)}.k.dim{filter:none;background:var(--cap);color:var(--idle)}
+@container (max-width:900px){.k i{display:none}}
+.quiz .k svg,.quiz .k i{visibility:hidden}
+#say{min-height:58px;font-size:18px}#say b{font-weight:900}
+.hooks{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:26px 32px}
+.hooks h3{font-weight:900;font-size:19px;margin:12px 0 4px}.hooks .pic{display:flex;gap:6px}
+.hooks figure{margin:0;flex:0 1 58px;text-align:center;font-weight:900;font-size:22px;line-height:1.2}.hooks figure svg{display:block;width:100%;color:var(--on);border-radius:8px;padding:6px;stroke:currentColor;fill:none;stroke-width:2}
+.act{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}.act button{min-height:44px;padding:8px 20px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:900}.act button+button{background:var(--case);color:var(--ink)}
+.words{columns:3 230px;column-gap:32px;padding:0;margin:0;list-style:none}.words li{break-inside:avoid;padding:5px 0;display:flex;gap:10px;align-items:center}.words kbd{color:var(--on);min-width:40px;text-align:center;box-shadow:none}
+@media(prefers-reduced-motion:no-preference){.k{transition:transform .08s}}
+</style></head><body>
+<header><h1>Hold Option, press one key</h1>
+<p>Add Ctrl for the remote machine. There is nothing else to hold: no Shift, no Ctrl+Space, no F-key.</p>
+<div class="modes" role="group" aria-label="Where you are"><button id="m0" aria-pressed="false">Local tab</button><button id="m1" aria-pressed="true">Remote tab</button><button id="m2" aria-pressed="false">Remote tab, REMOTE mode on</button></div>
+<div class="reach"><div><kbd>⌥ Option</kbd><span id="r0"></span></div><div><kbd>⌃ Ctrl</kbd><kbd>⌥ Option</kbd><span id="r1"></span></div></div></header>
+<section><div class="board" id="board"></div>
+<div id="say" aria-live="polite"></div>
+<div class="act"><button id="go">Practise</button><button id="skip" hidden>Show me</button><span id="score"></span></div></section>
+<section><h2>Four pictures to remember it by</h2><div class="hooks" id="hooks"></div></section>
+<section><h2>First letters and the rest</h2><ul class="words" id="words"></ul></section>
+<script>
+{
+const $=i=>document.getElementById(i),esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Little pictures, 32 x 22
+const box='<rect x="2" y="2" width="28" height="18" rx="3"/>',f=(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="currentColor" stroke="none"/>`,p=d=>`<path d="${d}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const tabs=n=>'<path d="M2 20h28" stroke-linecap="round"/>'+[3,12,21].map((x,i)=>`<rect x="${x}" y="9" width="8" height="8" rx="2" ${i==n?'fill="currentColor"':''}/>`).join('');
+const P={right:box+'<path d="M16 2v18"/>'+f(17,4,11,14),third:box+'<path d="M21 2v18"/>'+f(22,4,6,14),below:box+'<path d="M2 11h28"/>'+f(4,12,24,6),quarter:box+'<path d="M2 15h28"/>'+f(4,16,24,2.6),
+L:p('M24 11H8m6-6-6 6 6 6'),D:p('M16 3v16m-6-6 6 6 6-6'),U:p('M16 19V3m-6 6 6-6 6 6'),R:p('M8 11h16m-6-6 6 6-6 6'),
+zoom:box+p('M12 9 8 6m0 0h4M8 6v3m12 4 4 3m0 0h-4m4 0v-3'),close:box+p('m12 7 8 8m0-8-8 8'),add:box+p('M16 6v10m-5-5h10'),swapU:box+'<path d="M2 11h28"/>'+p('M16 16V6m-4 4 4-4 4 4'),swapD:box+'<path d="M2 11h28"/>'+p('M16 6v10m-4-4 4 4 4-4'),
+next:tabs(1)+p('M10 4h12m-3-3 3 3-3 3'),back:tabs(0)+p('M22 4H10m3-3-3 3 3 3'),mvL:tabs(1)+p('M19 5h-7m2-2-2 2 2 2'),mvR:tabs(1)+p('M13 5h7m-2-2 2 2-2 2'),all:[3,13,23].map(x=>[3,13].map(y=>`<rect x="${x}" y="${y}" width="7" height="6" rx="1"/>`).join('')).join(''),
+agent:'<circle cx="16" cy="11" r="8"/><circle cx="16" cy="11" r="4" fill="currentColor"/>',server:'<rect x="6" y="2" width="20" height="8" rx="2"/><rect x="6" y="12" width="20" height="8" rx="2"/><path d="M10 6h2m-2 10h2" stroke-linecap="round"/>',
+shell:box+p('m7 7 4 4-4 4m7 0h7'),git:'<circle cx="9" cy="4.500" r="2.500"/><circle cx="9" cy="17.500" r="2.500"/><circle cx="23" cy="8" r="2.500"/><path d="M9 7v8m0-2c0-4 11 0 13-3"/>',copy:'<rect x="7" y="2" width="12" height="13" rx="2"/><rect x="13" y="7" width="12" height="13" rx="2"/>',paste:'<rect x="8" y="4" width="16" height="16" rx="2"/><path d="M13 2h6v4h-6z" fill="currentColor"/><path d="M12 11h8m-8 4h6" stroke-linecap="round"/>',
+load:p('M24 8a9 9 0 1 0 .5 6M25 3v6h-6'),keys:'<rect x="2" y="4" width="28" height="14" rx="3"/><path d="M7 9h1m5 0h1m5 0h1m5 0h1M10 14h12" stroke-linecap="round"/>',leave:p('M14 3H6v16h8m-1-8h14m-5-5 5 5-5 5'),remote:'<rect x="2" y="5" width="11" height="12" rx="2"/><rect x="19" y="5" width="11" height="12" rx="2" fill="currentColor"/>'+p('M11 11h9'),size:p('M5 11h22M9 7l-4 4 4 4m14-8 4 4-4 4')};
+// key: [colour, picture, short, what it does, how to remember it]
+const K={'`':['tab','back','back','Back to the tab you were in before','Far left: back'],
+...Object.fromEntries([...'123456789'].map(n=>[n,['tab','',`tab ${n}`,`Go to tab ${n}`,'The number is the tab']])),
+'0':['far','remote','REMOTE','REMOTE mode on or off: every key goes to the remote machine','After 9 comes the other side'],
+'-':['pane','below','half','New pane below, half the height','A lying line: panes above each other'],'=':['pane','quarter','quarter','Pane in the quarter below: go there, or make it','Two lying lines: a thinner slice below'],
+Tab:['tab','next','next','Next tab','Tab goes to the next tab'],q:['tool','leave','leave','Leave tmux; everything keeps running','q for quit'],w:['tab','all','all','All windows, with live preview','w for windows'],e:['tool','shell','shell','Extra shell in this folder, on top','e for extra'],r:['tool','load','reload','Reload the tmux settings','r for reload'],
+t:['','','','Free for Claude Code: thinking on or off'],o:['','','','Free for Claude Code: fast mode'],p:['','','','Free for Claude Code: pick the model'],y:['','','','Free for your shell'],u:['','','','Not used'],i:['tool','keys','keys','This keyboard, in the terminal','i for info'],
+'[':['tool','copy','copy','Copy mode: v selects, y copies','Left of the pair: take'],']':['tool','paste','paste','Paste','Right of the pair: give'],'\\':['pane','right','half','New pane at the right, half the width','A standing line: panes side by side'],
+a:['go','agent','agent','Go to the agent that has waited longest','a for agent'],s:['go','server','server','Pick a machine and connect','s for server'],d:['','','','Free for your shell: delete a word'],f:['','','','Free for your shell: one word forward'],g:['tool','git','git','lazygit for this folder','g for git'],
+h:['pane','L','left','Go to the pane on the left','h is the leftmost of the four'],j:['pane','D','down','Go to the pane below','j hangs down below the line'],k:['pane','U','up','Go to the pane above','k reaches up above the line'],l:['pane','R','right','Go to the pane on the right','l is the rightmost of the four'],
+';':['tab','mvL','tab left','Move this tab to the left','Left of the pair: left'],"'":['tab','mvR','tab right','Move this tab to the right','Right of the pair: right'],
+z:['pane','zoom','zoom','Zoom this pane, and back','z for zoom'],x:['pane','close','close','Close this pane (asks first)','x closes'],c:['tab','add','new','New tab in this folder','c for create'],v:['','','','Free for your programs'],b:['','','','Free for your shell: one word back'],n:['','','','Not used'],m:['','','','Free for your programs'],
+',':['pane','swapU','swap up','Swap this pane with the one before','Left of the pair: back'],'.':['pane','swapD','swap down','Swap this pane with the next one','Right of the pair: forward'],'/':['pane','third','third','Pane in the third on the right: go there, or make it','A leaning line: a slimmer slice at the side'],
+'←→':['pane','size','resize','Resize this pane: Option and an arrow key','The arrow is the direction']};
+const pic=n=>P[n]?`<svg viewBox="0 0 32 22" aria-hidden="true">${P[n]}</svg>`:'';
+const key=(k,w=1)=>{const[c,g,t,d]=K[k];return`<button class="k ${c?c+' u':''}" style="flex-grow:${w}" data-k="${esc(k)}" aria-label="${esc(k+': '+d)}"><b>${esc(/^[a-z]$/.test(k)?k.toUpperCase():k)}</b>${c?pic(g)+`<i>${t}</i>`:''}</button>`};
+const blank=(t,w,c='')=>`<div class="k ${c}" style="flex-grow:${w}"><b>${t}</b></div>`;
+$('board').innerHTML=[[...'`1234567890-='].map(k=>key(k)).join('')+blank('⌫',1.500),key('Tab',1.500)+[...'qwertyuiop[]\\'].map(k=>key(k)).join(''),blank('⇪',1.800)+[...'asdfghjkl;\''].map(k=>key(k)).join('')+blank('⏎',1.800),blank('⇧',2.300)+[...'zxcvbnm,./'].map(k=>key(k)).join('')+blank('⇧',2.300),blank('fn',1)+blank('⌃','1.300','mod ctl')+blank('⌥','1.300','mod')+blank('⌘',1.400)+blank('',5)+blank('⌘',1.400)+blank('⌥','1.300','mod')+key('←→',2)].map(r=>`<div class="row">${r}</div>`).join('');
+const caps=[...document.querySelectorAll('[data-k]')],cap=k=>caps.find(e=>e.dataset.k==k),name=k=>/^[a-z]$/.test(k)?k.toUpperCase():k=='←→'?'arrow':k;
+const M=[['this tmux','this tmux as well: there is no remote one here'],['the tmux on your desk','the tmux on the remote machine'],['the tmux on the remote machine','the tmux on the remote machine']];
+let mode=1,quiz=null,sel='\\',ok=0,all=0,miss={};
+try{miss=JSON.parse(localStorage.optionMiss||'{}')}catch{}
+const setMode=m=>{mode=m;[0,1,2].forEach(i=>$('m'+i).setAttribute('aria-pressed',i==m));$('r0').textContent='acts on '+M[m][0];$('r1').textContent='acts on '+M[m][1]};
+const show=k=>{sel=k;caps.forEach(e=>e.classList.toggle('sel',e.dataset.k==k));const v=K[k];$('say').innerHTML=`<kbd>⌥ ${esc(name(k))}</kbd> &nbsp;<b>${esc(v[3])}.</b> ${v[4]?esc(v[4])+'.':''}`};
+const pool=Object.keys(K).filter(k=>K[k][0]&&!/[1-9←]/.test(k));
+const ask=()=>{let bag=pool.flatMap(k=>Array(1+3*Math.min(miss[k]||0,3)).fill(k)).filter(k=>k!=quiz);quiz=bag[Math.random()*bag.length|0];caps.forEach(e=>e.classList.remove('sel'));$('say').innerHTML=`Which key? &nbsp;<b>${esc(K[quiz][3])}</b>`};
+const tell=()=>$('score').textContent=all?`${ok} of ${all} right`:'';
+const stop=()=>{quiz=null;$('board').classList.remove('quiz');$('go').textContent='Practise';$('skip').hidden=true;show('\\')};
+let wait=0;
+const press=k=>{const e=cap(k);if(!e||wait)return;e.classList.add('hit');setTimeout(()=>e.classList.remove('hit'),120);
+ if(!quiz)return show(k);all++;const right=k==quiz;if(right){ok++;miss[k]=Math.max(0,(miss[k]||0)-1)}else miss[quiz]=(miss[quiz]||0)+1;
+ try{localStorage.optionMiss=JSON.stringify(miss)}catch{}tell();const q=quiz;show(q);$('say').insertAdjacentHTML('afterbegin',right?'Yes. &nbsp;':`Not ${esc(name(k))}. &nbsp;`);wait=setTimeout(()=>{wait=0;if(quiz)ask()},right?1100:3000)};
+$('board').onclick=e=>{const b=e.target.closest('[data-k]');if(b)press(b.dataset.k)};
+[0,1,2].forEach(i=>$('m'+i).onclick=()=>setMode(i));
+$('go').onclick=()=>{clearTimeout(wait);wait=0;if(quiz)return stop();ok=all=0;tell();$('board').classList.add('quiz');$('go').textContent='Stop';$('skip').hidden=false;ask()};
+$('skip').onclick=()=>{if(quiz&&!wait){miss[quiz]=(miss[quiz]||0)+1;show(quiz);wait=setTimeout(()=>{wait=0;if(quiz)ask()},3000)}};
+const C={Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/'};
+addEventListener('keydown',e=>{if(e.metaKey||e.repeat||(e.ctrlKey&&!e.altKey))return;const k=C[e.code]||(/^(Key|Digit)(.)$/.exec(e.code)||[])[2]?.toLowerCase()||(e.altKey&&(e.code=='Tab'?'Tab':/^Arrow/.test(e.code)?'←→':''));if(k&&K[k]){e.preventDefault();press(k)}});
+const fig=(k,w)=>`<figure>${pic(K[k][1]).replace('<svg','<svg class="'+K[k][0]+'"')}${esc(name(k))}</figure>`;
+$('hooks').innerHTML=[['\\/-=','The key is the line','\\ and / stand up, so the new pane is at the side. - and = lie flat, so it is below. The first of each pair makes a half, the second a slimmer slice.'],[";',.[]",'Two keys side by side','The left one goes back, up, or takes. The right one goes forward, down, or gives.'],['hjkl','Four in a row for panes','They lie under your right hand. H is leftmost, L is rightmost, J hangs down, K reaches up.'],['`0','The ends of the number row','1 to 9 are the tabs. Left of them: back. Right of them: 0, over to the other machine and back again.']].map(([k,h,t])=>`<div><div class="pic">${[...k].map(x=>fig(x)).join('')}</div><h3>${h}</h3><p>${esc(t)}</p></div>`).join('');
+$('words').innerHTML=[...'asweczxgriq'].map(k=>`<li><kbd class="${K[k][0]}">${k.toUpperCase()}</kbd><span>${esc(K[k][4])}: ${esc(K[k][3][0].toLowerCase()+K[k][3].slice(1)).replace(/^lazygit/,'lazygit')}</span></li>`).join('')+'<li><kbd>P T O</kbd><span>left free for Claude Code: model, thinking, fast mode</span></li>';
+setMode(1);show('\\');
+}
+</script></body></html>
