@@ -1,34 +1,46 @@
 # tmux ZenGarden
 
-A clean, modern tmux setup for coding across MacBook Pro, Mac Studio, DGX Spark, and Ubuntu machines via SSH.
+**A tmux for people who work with several coding agents on several machines.**
+It shows which agent waits for you, and one key takes you there: also through ssh, also in a tmux inside a tmux.
 
-## Features
+[![verify](https://github.com/roundzero-ai/rz-tmux-zengarden/actions/workflows/verify.yml/badge.svg)](https://github.com/roundzero-ai/rz-tmux-zengarden/actions/workflows/verify.yml)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-- **256-color + true color** — optimized for Ghostty terminal
-- **See which agent waits for you**: `●` in the tab of a Claude Code, Codex, OpenCode, Hermes, omp … session that finished or asks something, `◐` while it works; one key jumps to it; also across ssh and nested tmux
-- **One key to a machine**: a menu of your hosts, over ssh that reconnects by itself
-- **Two-line status bar**: session · agents · CPU · RAM/UMA · GPU · VRAM · clock
-- **Native window tabs** with per-window color cycling and instant updates on switch
-- **Mouse-aware window tabs**: outer tabs stay clickable; inner mouse events still pass through in nested setups
-- **Vim pane navigation**: `Option+h/j/k/l`
-- **Smart pane splits**: bottom-quarter and right-third toggles (create or focus)
-- **Nested tmux support**: Option+0 hands all keys to the remote tmux, with a visible REMOTE mode
-- **Links that open**: Option+click, also through ssh and two layers of tmux (tmux 3.4 or newer)
-- **One rule for keys**: `Alt` for the tmux in front of you, `Ctrl+Alt` for the one on the remote machine
-- **Cross-platform**: Apple Silicon, Jetson/Orin, GB10 UMA, and Linux PCs with discrete NVIDIA GPUs
+![Five tabs: one agent works, one waits for you; beside it a shell and a server](docs/img/hero.png)
 
-## Quick Deploy
+- **Who waits for you**: `●` in the tab of an agent that finished or asks something, `◐` while it works. Claude Code, Codex, OpenCode, Gemini, Aider and others, without hooks or plugins
+- **One rule for keys**: `Option` for the tmux in front of you, `Ctrl+Option` for the one on the remote machine. No prefix in Ghostty
+- **One key to a machine**: a menu of your hosts, over an ssh that comes back by itself
+- **The mouse works everywhere**: click, scroll, mark to copy, and `Option+click` opens links, through every layer
+- **At a glance**: CPU, memory and GPU of a Mac, a PC with NVIDIA, a DGX Spark, a Jetson or a Raspberry Pi
+
+## Start
+
+**The whole terminal**, with Ghostty, prompt, font and a current tmux, on a Mac or Linux machine, new or not:
 
 ```bash
-# On any machine (local or via SSH):
-bash deploy.sh
-
-# Deploy and load it into the running tmux (sessions and programs go on):
-bash deploy.sh --reload
+curl -fsSL https://raw.githubusercontent.com/roundzero-ai/rz-tui-zening/main/bootstrap.sh | bash
 ```
 
-For full environment setup (Ghostty, oh-my-posh theme, fonts, this config) use
-**[roundzero-ai/rz-tui-zening](https://github.com/roundzero-ai/rz-tui-zening)** — its `setup.sh` consumes this repo.
+That is [tui-zening](https://github.com/roundzero-ai/rz-tui-zening), which installs this repo too. **Only this tmux config**, with a tmux of your own (3.2a or newer, best 3.8):
+
+```bash
+git clone https://github.com/roundzero-ai/rz-tmux-zengarden.git
+bash rz-tmux-zengarden/deploy.sh --reload
+```
+
+It writes `~/.tmux.conf` (yours is kept beside it as `.tmux.conf.bak…`) and `~/.tmux/scripts/`. A running tmux goes on with everything in it.
+Then press `Option+i` in Ghostty, or `Ctrl+Space` and `i` in another terminal, for all keys on one page.
+
+## How the two projects fit together
+
+| | [tmux-zengarden](https://github.com/roundzero-ai/rz-tmux-zengarden) (here) | [tui-zening](https://github.com/roundzero-ai/rz-tui-zening) |
+|---|---|---|
+| Is | how tmux looks and behaves | how a machine gets there |
+| Owns | every key, the tabs and status bar, the marks for agents, `zen` | installing, updating, the shell, the prompt, Ghostty's look, all your machines at once |
+| Needs the other | no | yes, by a [short list of files and commands](AGENTS.md#the-boundary) |
+
+The tests of both keep it that way.
 
 ## Who waits for you
 
@@ -97,13 +109,13 @@ Nothing else in Ghostty: no prefix, no Shift, no F-key. (Ghostty reloads its own
 **In a terminal other than Ghostty**: `Ctrl+Space`, then the key; for the remote tmux `Ctrl+Space`, then `Ctrl` and the key; `F12` for `0`.
 `Alt+1..9`, `Alt+Tab` and `Alt+h/j/k/l` work without it everywhere.
 
-**How it works.** `ghostty-keys.conf` (deployed by tui-zening as `zengarden-keys.conf`) lets Ghostty type the prefix for you. `tmux.conf` looks
+**How it works.** `ghostty-keys.conf` (one `config-file` line in Ghostty's config; tui-zening does it for you) lets Ghostty type the prefix for you. `tmux.conf` looks
 at what the pane runs: ssh, mosh, `zen ssh` or a tmux means there is a remote tmux, and the key is passed on to it. A program over ssh with no
 tmux on the remote side gets the bare keys; use `Alt` there.
 
 | Mouse | |
 |---|---|
-| `Option+click` | opens a link, also one behind a text, in the browser where you sit; over ssh without a tmux on your side it goes to the clipboard |
+| `Option+click` | opens a link, also one behind a text or one that runs over several rows, in the browser where you sit; over ssh without a tmux on your side it goes to the clipboard |
 | Drag / double click | copies the marked text / the word, through every layer |
 | Wheel | looks back; down to the end returns to the prompt |
 | Click | goes to that tab or pane |
@@ -195,6 +207,11 @@ Where the numbers come from: macOS `iostat`, `vm_stat`, `ioreg`; Linux `/proc/st
 `/proc/meminfo`; Jetson GPU from `/sys`; NVIDIA from one `nvidia-smi` query (a GB10 is told by its name and shows `UMA`).
 
 ---
+
+## Taking part
+
+A fault or an idea: [open an issue](https://github.com/roundzero-ai/rz-tmux-zengarden/issues). For a change see [CONTRIBUTING.md](CONTRIBUTING.md);
+a weakness in security please [privately](https://github.com/roundzero-ai/rz-tmux-zengarden/security/advisories/new).
 
 ## Licence
 

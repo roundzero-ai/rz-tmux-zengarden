@@ -3,6 +3,7 @@
 import base64
 import os
 import re
+import shutil
 import shlex
 import subprocess
 import sys
@@ -175,16 +176,26 @@ class Keys(Case):
                 self.assertEqual(count(inner), was[1] + 2)
                 term.send(b"\x1b1")
 
+    # In halves, so that they run side by side
     def test_one_rule_local(self):
-        self.one_rule("local")
+        self.one_rule("local", 0)
+
+    def test_one_rule_local_2(self):
+        self.one_rule("local", 1)
 
     def test_one_rule_far(self):
-        self.one_rule("far")
+        self.one_rule("far", 0)
+
+    def test_one_rule_far_2(self):
+        self.one_rule("far", 1)
 
     def test_one_rule_far_in_remote_mode(self):
-        self.one_rule("far, REMOTE")
+        self.one_rule("far, REMOTE", 0)
 
-    def one_rule(self, case):
+    def test_one_rule_far_in_remote_mode_2(self):
+        self.one_rule("far, REMOTE", 1)
+
+    def one_rule(self, case, half):
         """Alt: the tmux in front. Ctrl+Alt: the far one, without one the same as Alt. REMOTE: both the far one.
         And no key ever ends up as text in the program."""
         keys = {k: v for k, v in ghostty_keys().items() if k.split("+")[-1] not in "gesriq0"}       # popups and menus, see below
@@ -204,7 +215,7 @@ class Keys(Case):
         term.read(1)
         if "REMOTE" in case:
             term.send(b"\x1b[24~")
-        for combo, sent in keys.items():
+        for combo, sent in list(keys.items())[half::2]:
             name = combo.split("+")[-1]
             with self.subTest(case=case, key=combo):
                 for s in servers:       # window 2 of 3, its left pane active
@@ -225,8 +236,12 @@ class Keys(Case):
                     s.tmux("select-window", "-t", "main:1")
                     s.tmux("select-window", "-t", first)
                     s.tmux("select-pane", "-t", main)
-                term.read(0.2)
-                typed, before = log.read_text(), [s.show(shape + sizes) for s in servers]
+                state = lambda: [s.show(shape + sizes) for s in servers]
+                before = None
+                while before != state():        # until a new size has reached the inner one
+                    before = state()
+                    term.read(0.25)
+                typed = log.read_text()
                 term.send(sent)
                 end = time.time() + (0.3 if name in silent | {"2", "h"} else 3)       # a busy machine is slow
                 while time.time() < end and [s.show(shape + sizes) for s in servers] == before:
@@ -395,7 +410,7 @@ class Mouse(Case):
                 y = 8 if nested else 6
                 for button in (0, 64, 8):       # click, wheel, Option+click where no link is
                     self.mouse(term, 10, y, button, up=button != 64)
-                    term.read(0.4)          # longer than a double click
+                    term.read(0.8)          # longer than a double click, also on a busy machine
                     wait(lambda: rf"\x1b[<{button};10;" in log.read_text(), f"button {button}")
 
     def test_option_click_opens_the_link_on_this_side(self):
@@ -457,6 +472,9 @@ class Mouse(Case):
                 self.assertEqual(len(opened()), before, "between two links")
 
         click("sign in", 20, long)
+        click("0123456789" * 10, 30, long)              # a row in the middle of it
+        click("/end now", 1, long)
+        click("/end now", 6, long)                      # beside it, but it is the only one
         click("https://b", 2, "https://b.example/2")
         click("~/p", 5, "https://a.example/1")
         click(" and ", 2, None)
@@ -659,6 +677,38 @@ sleep 60''')
             done = subprocess.run(["bash", "-c", f'''ps() {{ echo "7 ssh {args}"; }}; export -f ps; bash {REPO}/scripts/ssh_label.sh 7'''],
                                   capture_output=True, text=True)
             self.assertEqual(done.stdout, label)
+
+
+class Boundary(Case):
+    """What others may build on (AGENTS.md, "The boundary"), and that nothing else is needed."""
+
+    def test_it_stands_alone(self):
+        """deploy.sh in an empty home, then a tmux with that config alone: no message, our keys, nothing written elsewhere."""
+        s = self.server("alone", None)
+        shutil.rmtree(s.home / ".tmux")
+        (s.home / ".tmux.conf").unlink()
+        done = subprocess.run(["bash", str(REPO / "deploy.sh"), "--reload"], env=s.env, capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stderr), (0, ""))
+        self.assertEqual(sorted(p.name for p in s.home.iterdir() if not p.name.startswith("tmux-")), [".tmux", ".tmux.conf"])
+        s.start()
+        s.attach()
+        self.assertIn("zen.sh open", s.tmux("list-keys", "-T", "root"))
+        self.assertNotRegex(s.tmux("show-messages"), "(?i)unknown|invalid|error")
+
+    def test_what_others_use_is_there(self):
+        for name in ("tmux.conf", "ghostty-keys.conf", "deploy.sh", "scripts/zen.sh"):
+            self.assertTrue((REPO / name).is_file(), name)
+        s = self.server("use", None)
+        (s.home / ".config/zening").mkdir(parents=True)
+        # The first word of a line is ours; what follows belongs to whoever sets the machines up
+        (s.home / ".config/zening/machines").write_text(f"me@{os.uname().nodename}\nmini=me@mini.invalid --flags of others\n")
+        zen = lambda *a: subprocess.run([str(s.home / ".tmux/scripts/zen.sh"), *a], env=s.env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(zen("here", f"me@{os.uname().nodename}").returncode, 0)
+        self.assertNotEqual(zen("here", "me@mini.invalid").returncode, 0)
+        self.assertEqual(zen("list").stdout.splitlines()[-1], "mini me@mini.invalid")
+        self.assertIn("Option+key", zen("keys").stdout)
+        for command in ("next", "go NAME", "ssh TARGET", "keys"):
+            self.assertIn(f"zen {command}", zen("help").stdout)
 
 
 class Status(Case):

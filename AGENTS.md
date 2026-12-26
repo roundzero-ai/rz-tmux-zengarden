@@ -34,6 +34,24 @@ theme, yazi, fonts — those live in the sibling repo **tui-zening**.
 - tui-zening's README intentionally does NOT duplicate the keymap tables; it
   links here. Don't re-add keymap tables over there.
 
+## The boundary
+
+This repo stands alone: `deploy.sh` and tmux are enough. Its code knows nothing
+of who installs it. Others may build on this, and on nothing else in here:
+
+| Interface | Promise |
+|---|---|
+| `deploy.sh [--reload]` | puts everything in place; needs no other program than tmux |
+| `ghostty-keys.conf` | a complete file for Ghostty's `config-file` |
+| `tmux.conf` | is there (how a checkout is recognised) |
+| `zen.sh here TARGET` | exit status 0 if that is this machine |
+| `zen.sh next / go / ssh / keys / list` | the commands behind `zen` |
+| `~/.config/zening/machines` | the first word of a line, `[name=]target`, is read here; the rest of the line belongs to others |
+
+To change one of these, change both repos, this one first, so that the old
+tui-zening still works with it. `verify.sh` and the `Boundary` tests enforce it:
+nothing is installed from here, and it runs in an empty home.
+
 ## Keymap change checklist
 
 A binding change is not done until all of these (all in this repo) agree:
