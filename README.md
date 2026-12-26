@@ -238,6 +238,8 @@ Tabs use **native `#{W:...}` tmux format** for instant updates on switch — no 
 
 When F12 activates REMOTE mode, all outer window tabs dim to grey and the brand pill swaps from blue `≋ ZenGarden` to coral `⇥ REMOTE`. Press F12 again to resume local control.
 
+On a Mac keyboard F12 is the volume key by default: press `fn+F12`, or turn on "Use F1, F2, etc. keys as standard function keys" in System Settings → Keyboard.
+
 | Element | Normal mode | REMOTE mode |
 |---|---|---|
 | Brand pill | Blue `≋ ZenGarden` | Coral `⇥ REMOTE` |

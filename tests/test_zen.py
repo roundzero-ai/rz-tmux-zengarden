@@ -138,6 +138,42 @@ class Keys(Case):
             term.send(b"q")
             wait(lambda: s.show("#{pane_in_mode}") == "0", f"the end of {key}")
 
+    def test_f12_hands_all_keys_to_the_inner_tmux_and_back(self):
+        inner = self.server("inner")
+        outer = self.inside(inner)
+        outer.tmux("new-window", "-d")
+        term = outer.attach()
+        wait(lambda: inner.tmux("list-clients"), "the inner client")
+        term.read(1)
+        keys = ghostty_keys()
+        count = lambda s: int(s.show("#{session_windows}"))
+        state = lambda: (outer.tmux("show-options", "-Aqv", "key-table"), outer.tmux("show-options", "-Aqv", "prefix"))
+        for turn in (1, 2):
+            with self.subTest(turn=turn):
+                was = count(outer), count(inner)
+                term.seen = b""
+                term.send(b"\x1b[24~")
+                wait(lambda: state() == ("off", "None"), "REMOTE on")
+                wait(lambda: "⇥ REMOTE" in term.seen.decode(errors="replace"), "the REMOTE pill")
+                term.send(keys["alt+c"])
+                wait(lambda: count(inner) == was[1] + 1, "a new inner window with the outer key")
+                term.send(b"\x00c")
+                wait(lambda: count(inner) == was[1] + 2, "a new inner window with Ctrl+Space c")
+                term.send(b"\x1b1")
+                wait(lambda: inner.show("#{window_index}") == "1", "Alt+1 inside")
+                self.assertEqual((count(outer), outer.show("#{window_index}")), (was[0], "1"))
+                term.seen = b""
+                term.send(b"\x1b[24~")
+                wait(lambda: state() == ("root", "C-Space"), "REMOTE off")
+                wait(lambda: "≋ ZenGarden" in term.seen.decode(errors="replace"), "the blue pill")
+                term.send(b"\x1b2")
+                wait(lambda: outer.show("#{window_index}") == "2", "Alt+2 outside")
+                term.send(b"\x1b1")
+                term.send(keys["alt+c"])
+                wait(lambda: count(outer) == was[0] + 1, "a new outer window")
+                self.assertEqual(count(inner), was[1] + 2)
+                term.send(b"\x1b1")
+
     def test_a_second_load_adds_nothing(self):
         s = self.server("reload")
         before = [s.tmux("show-options", "-s"), s.tmux("show-options", "-g"), s.tmux("list-keys")]
