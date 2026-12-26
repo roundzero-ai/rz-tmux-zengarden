@@ -43,7 +43,7 @@ A binding change is not done until all of these (all in this repo) agree:
 2. `ghostty-keys.conf` — `Alt+...` and `Ctrl+Alt+...`. CSI u encoding: prefix is
    `\x1b[32;5u` (Ctrl+Space); modifier math Ctrl=4, Alt=2, base=1 →
    Ctrl=`;5u`, Ctrl+Alt=`;7u`.
-3. `README.md` (one table) and the key sheet in `scripts/zen.sh` (`Option+i`).
+3. `README.md` (one table), `docs/keyboard.html` (then `docs/images.sh`) and the key sheet in `scripts/zen.sh` (`Option+i`).
 
 The rule, which has no exceptions: Alt = the tmux in front; Ctrl+Alt = the far
 one, without one the same as Alt; Alt+0 (F12) = everything to the far one. In
@@ -63,7 +63,7 @@ Style rules:
 
 1. Edit.
 2. Run `bash verify.sh` — syntax, shellcheck (if installed), nothing private,
-   and the end-to-end tests (three minutes). **Must pass.** A new behaviour
+   and the end-to-end tests (side by side, about a minute; `python3 tests/run.py WORD` for some). **Must pass.** A new behaviour
    brings a test that fails without it.
 3. For cross-repo changes (keymap, deploy interface, script names): test with
    `bash ../rz-tui-zening/setup.sh --local --dry-run`, and run tui-zening's
@@ -94,7 +94,8 @@ the machines themselves:
 | Linux + discrete NVIDIA | `nvidia-smi`, non-UMA name | `/proc` + `nvidia-smi` → CPU·RAM·GPU·VRAM | bash |
 | Raspberry Pi 4 (headless) | none of these | `/proc` → CPU·RAM | bash |
 
-tmux 3.2a, 3.4 and 3.6 are all in use; the tests run on any of them.
+The tests run on tmux 3.2a, 3.4, 3.6 and 3.8. Do not mix a client of 3.8 with a
+server of 3.4 or older (tui-zening's `lib/tmux.sh` takes care of that).
 
 Portability traps that have bitten before: mawk lacks `match()` third arg
 (use `sed`); the Mac's awk wants `(a ? b : c)` in parentheses in `printf`; the

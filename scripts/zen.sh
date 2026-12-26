@@ -7,6 +7,7 @@
 #   zen ssh TARGET           ssh that comes back by itself after a lost connection
 #   zen git                  lazygit in this folder
 #   zen keys                 the keys on one page
+#   zen open CLIENT X LINE [LINK]   the link under the mouse, for tmux.conf
 #
 # Machines: ~/.config/zening/machines, one per line: [name=]ssh-target [...]
 # Without that file, the hosts named in ~/.ssh/config.
@@ -91,7 +92,7 @@ connect() {
         status=$?
         (( status == 255 )) || exit "$status"           # ssh itself says 255; anything else is a normal end
         # Leave the far side's screen, mouse, paste and keyboard modes
-        printf '\033[?1049l\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l\033[?1004l\033[?2004l\033[>4m\033[?25h\r\n'
+        printf '\033[?1049l\0337\033[r\0338\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l\033[?1004l\033[?2004l\033[?2031l\033[>4m\033[0m\033(B\017\033[0 q\033[?1l\033>\033[?25h\r\n'
         if [[ -e "$mark" ]]; then wait=1; CONNECTED=1; fi
         if [[ -n "${CONNECTED:-}" ]]; then
             echo "Connection to $target lost. Next try in ${wait} s (Enter: now, q: close)"
@@ -102,6 +103,38 @@ connect() {
             read -rsn1 key && [[ "$key" != q ]] || exit 255
         fi
     done
+}
+
+# Opens the link in your browser. If this tmux is itself reached over ssh, or has no
+# desktop, the link goes to your clipboard: a browser over there helps nobody.
+open_link() {
+    local client=$1 x=$2 line=$3 url=${4:-} before='' found
+    # No link behind the text: the address written at that place, else the only one in the line
+    if [[ -z "$url" ]]; then
+        while [[ "$line" =~ https?://[^[:space:]\<\>\"\`\|]+ ]]; do
+            found=${BASH_REMATCH[0]}
+            before+=${line%%"$found"*}
+            line=${line#*"$found"}
+            while [[ "$found" == *[.,\;:\!\?\'\)\]\}] ]]; do
+                [[ "$found" == *\(*\) ]] && break
+                found=${found%?}
+            done
+            url=${url:-$found}
+            if (( x >= ${#before} && x < ${#before} + ${#found} )); then url=$found; break; fi
+            before+=$found
+        done
+    fi
+    [[ -n "$url" ]] || return 0
+    case "$url" in
+        http://*|https://*|mailto:*)
+            if ! tmux show-environment SSH_CONNECTION 2>/dev/null | grep -q '^SSH_CONNECTION='; then
+                if [[ "$(uname)" == Darwin ]]; then open "$url" && return
+                elif [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v xdg-open >/dev/null; then xdg-open "$url" >/dev/null 2>&1 && return; fi
+            fi ;;
+    esac
+    # Anything else (a file, an app) is never opened by a click
+    tmux set-buffer -w ${client:+-t "$client"} -- "$url"
+    say "$client" "Link copied"
 }
 
 git_ui() {
@@ -133,7 +166,7 @@ keys() {
     width=$({ stty size < /dev/tty; } 2>/dev/null | cut -d' ' -f2)
     if (( ${width:-0} >= 114 )); then
         PAD=$(printf '%*s' $(( (width - 111) / 2 )) '')
-        printf '\n%s%sOption + key%s  the tmux in front of you      %sCtrl + Option + key%s  the one on the remote machine (none there: same as Option)\n\n' "$PAD" "$b" "$n" "$b" "$n"
+        printf '\n%s%sOption + key%s  the tmux in front of you      %sCtrl + Option + key%s  the remote one (none there: same as Option)\n\n' "$PAD" "$b" "$n" "$b" "$n"
         row 0 "$tab|\`|back" "$tab|1|tab 1" "$tab|2|tab 2" "$tab|3|tab 3" "$tab|4|tab 4" "$tab|5|tab 5" "$tab|6|tab 6" "$tab|7|tab 7" "$tab|8|tab 8" "$tab|9|tab 9" "$far|0|REMOTE" "$pane|-|half ↓" "$pane|=|¼ ↓"
         row 0 "$tab|Tab|next" "$tool|q|leave" "$tab|w|all" "$tool|e|shell" "$tool|r|reload" '-|t' '-|y' '-|u' "$tool|i|keys" '-|o' '-|p' "$tool|[|copy" "$tool|]|paste" "$pane|\\|half →"
         row 10 "$go|a|agent" "$go|s|server" '-|d' '-|f' "$tool|g|git" "$pane|h|←" "$pane|j|↓" "$pane|k|↑" "$pane|l|→" "$tab|;|◀ tab" "$tab|'|tab ▶"
@@ -141,7 +174,8 @@ keys() {
         printf '%s\033[48;5;%sm\033[38;5;232m Tabs %s  \033[48;5;%sm\033[38;5;232m Panes %s arrows resize   \033[48;5;%sm\033[38;5;232m Go to %s  \033[48;5;%sm\033[38;5;232m Tools %s  \033[48;5;%sm\033[38;5;232m Everything to the remote one, on and off %s\n\n' \
             "$PAD" $tab "$n" $pane "$n" $go "$n" $tool "$n" $far "$n"
         printf '%s%sLook at the key:%s  \\ /  stand up, so the new pane is at the side.   - =  lie flat, so it is below.\n' "$PAD" "$b" "$n"
-        printf '%s%sTwo keys side by side:%s  left one goes back, right one forward:  ; %s tab   , . pane   [ ] copy, paste\n\n' "$PAD" "$b" "$n" "'"
+        printf '%s%sTwo keys side by side:%s  left one goes back, right one forward:  ; %s tab   , . pane   [ ] copy, paste\n' "$PAD" "$b" "$n" "'"
+        printf '%s%sMouse:%s  Option+click opens a link   drag copies   double click copies a word   wheel looks back\n\n' "$PAD" "$b" "$n"
         printf '%s%sTab marks  ● waits for you   ◐ agent works   ! new output   Z zoomed      Without Ghostty: Ctrl+Space, then the key%s\n' "$PAD" "$d" "$n"
     else
         cat <<'SHEET'
@@ -160,6 +194,8 @@ keys() {
          [ copy      ] paste
          r reload    q leave (all keeps running)
 
+ MOUSE   Option+click link    drag copies
+
  ● waits for you   ◐ agent works   ! new output
  Without Ghostty: Ctrl+Space, then the key
 SHEET
@@ -176,6 +212,7 @@ case "$command" in
     ssh)      connect "$@" ;;
     git)      git_ui ;;
     keys)     keys ;;
+    open)     open_link "$@" ;;
     list)     machines ;;
     here)     here "${1:?ssh target}" ;;        # for sync-fleet.sh: is that this machine?
     *)        sed -n '2,/^$/s/^# \{0,1\}//p' "$0" ;;
