@@ -193,3 +193,9 @@ All scripts live in `scripts/` and are deployed to `~/.tmux/scripts/` by `deploy
 
 Where the numbers come from: macOS `iostat`, `vm_stat`, `ioreg`; Linux `/proc/stat` (average since the last look) and
 `/proc/meminfo`; Jetson GPU from `/sys`; NVIDIA from one `nvidia-smi` query (a GB10 is told by its name and shows `UMA`).
+
+---
+
+## Licence
+
+[MIT](LICENSE). To set up a machine with all of it, use [tui-zening](https://github.com/roundzero-ai/rz-tui-zening).
