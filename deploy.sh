@@ -45,8 +45,9 @@ for script in "$SCRIPTS"/*.sh; do          # retired ones
 done
 ok "scripts → $SCRIPTS"
 
+same() { [[ -f "$2" && "$(cksum < "$1")" == "$(cksum < "$2")" ]]; }          # a small Fedora has no cmp
 # Keep the config that was there if it differs; the three newest copies are enough
-if [[ -f "$CONF" ]] && ! cmp -s "$HERE/tmux.conf" "$CONF"; then
+if [[ -f "$CONF" ]] && ! same "$HERE/tmux.conf" "$CONF"; then
     cp "$CONF" "$CONF.bak.$(date +%Y%m%d_%H%M%S)"
     find "$HOME" -maxdepth 1 -name '.tmux.conf.bak.*' | sort -r | tail -n +4 | while IFS= read -r old; do rm -f "$old"; done
 fi
