@@ -13,7 +13,7 @@ A clean, modern tmux setup for coding across MacBook Pro, Mac Studio, DGX Spark,
 - **Vim pane navigation**: `Alt+h/j/k/l` (no prefix) or `prefix + h/j/k/l`
 - **Smart pane splits**: bottom-quarter and right-third toggles (create or focus)
 - **Nested tmux support**: F12 toggles key passthrough with visual REMOTE mode dimming
-- **Ctrl-key layer**: operate inner tmux without toggling REMOTE mode
+- **One rule for keys**: `Alt` for the tmux in front of you, `Ctrl+Alt` for the one on the far machine
 - **Cross-platform**: Apple Silicon, Jetson/Orin, GB10 UMA, and Linux PCs with discrete NVIDIA GPUs
 
 ## Quick Deploy
@@ -62,157 +62,41 @@ The list is `~/.config/zening/machines`, one per line: `[name=]ssh-target`. With
 
 ## Key Bindings
 
-This setup has three layers:
+One rule:
 
-- `outer tmux`: your local tmux session in the current terminal
-- `inner tmux`: a nested tmux session, usually over SSH, while outer tmux stays active
-- `Ghostty shortcut layer`: optional terminal shortcuts that skip the outer prefix for a small set of bindings
-
-### Outer tmux
-
-Core controls:
-
-| Action | Key |
+| Press | Acts on |
 |---|---|
-| Prefix | `Ctrl+Space` |
-| Toggle nested passthrough | `F12` |
-| Reload config | `prefix + r` |
-| Copy mode | `prefix + [` -> `v` select -> `y` yank |
-| Keys on one page | `prefix + ?` |
+| `Alt+key` | the tmux in front of you |
+| `Ctrl+Alt+key` | the tmux on the far machine (over ssh); without one, the same as `Alt+key` |
+| `F12` | REMOTE mode: all keys go to the far tmux, until `F12` again |
 
-Agents, machines, tools:
+So on a local tab, and in REMOTE mode, `Alt` and `Ctrl+Alt` do the same. On a Mac, Alt is the Option key.
 
-| Action | Key |
-|---|---|
-| Next window that waits for you | `prefix + a` |
-| Back to the window before | `` prefix + ` `` |
-| Overview of all windows | `prefix + w` |
-| Pick a machine | `prefix + s` |
-| lazygit in this folder | `prefix + g` |
-| Extra shell in this folder | `prefix + e` |
+| Agents, machines, tools | Key | | Windows and panes | Key |
+|---|---|---|---|---|
+| Next window that waits for you | `a` | | Go to window / next | `1`..`9` / `Tab` |
+| Back to the window before | `` ` `` | | New window | `c` |
+| Overview with live preview | `w` | | Move window left / right | `p` / `n` |
+| Pick a machine | `s` | | Move focus | `h` `j` `k` `l` |
+| lazygit in this folder | `g` | | Split right / below | `\` / `-` |
+| Extra shell in this folder | `e` | | Third on the right / quarter below | `/` / `=` |
+| Copy mode (`v` select, `y` copy) | `[` | | Zoom / close | `z` / `x` |
+| Paste | `]` | | Swap pane down / up | `.` / `,` |
+| Reload the configuration | `r` | | Resize | arrows |
 
-Panes:
+Two keys need the prefix: `Ctrl+Space ?` shows all this on one page, `Ctrl+Space d` leaves tmux while everything keeps running.
 
-| Action | Key |
-|---|---|
-| Move focus | `Alt+h/j/k/l` or `prefix + h/j/k/l` |
-| Resize coarse (3 cells) | `prefix + ←/↓/↑/→` |
-| Split horizontal | `prefix + \` |
-| Split vertical | `prefix + -` |
-| Bottom pane 25% | `prefix + =` |
-| Right pane 33% | `prefix + /` |
-| Swap pane down / up | `prefix + .` / `prefix + ,` |
-| Zoom pane | `prefix + z` |
-| Close pane | `prefix + x` |
+**In a terminal other than Ghostty** use the prefix: `Ctrl+Space`, then the key; for the far tmux `Ctrl+Space`, then `Ctrl` and the key.
+`Alt+1..9`, `Alt+Tab` and `Alt+h/j/k/l` work without it everywhere.
 
-Windows:
-
-| Action | Key |
-|---|---|
-| New window | `prefix + c` |
-| Select window 1..9 | `Alt+1..9` |
-| Next window | `Alt+Tab` |
-| Swap window left / right | `prefix + p` / `prefix + n` |
-
-### Inner tmux — Ctrl-key layer
-
-Use this when you want to control an inner tmux session **without** turning on `F12` REMOTE mode.
-
-Rule of thumb:
-
-- prefix-free inner actions use `Ctrl+Alt+...`
-- prefix-based inner actions use `outer prefix`, then the matching `Ctrl+...` key
-- plain keys after prefix still target the outer tmux
-
-Prefix-free inner actions:
-
-| Action | Key |
-|---|---|
-| Move inner pane focus | `Ctrl+Alt+h/j/k/l` |
-| Select inner window 1..9 | `Ctrl+Alt+1..9` |
-| Next inner window | `Ctrl+Alt+Tab` |
-
-Prefix-based inner actions after outer `Ctrl+Space`:
-
-| Action | Key after prefix |
-|---|---|
-| New inner window | `Ctrl+c` |
-| Close inner pane | `Ctrl+x` |
-| Toggle inner zoom | `Ctrl+z` |
-| Reload inner config | `Ctrl+r` |
-| Inner split horizontal | `Ctrl+\` |
-| Inner split vertical | `Ctrl+-` |
-| Inner bottom pane 25% | `Ctrl+=` |
-| Inner right pane 33% | `Ctrl+/` |
-| Swap inner pane down / up | `Ctrl+.` / `Ctrl+,` |
-| Swap inner window left / right | `Ctrl+p` / `Ctrl+n` |
-| Resize inner pane coarse | `Ctrl+←/↓/↑/→` |
-| Inner copy mode | `Ctrl+[` |
-| Inner next waiting window / window before | `Ctrl+a` / `` Ctrl+` `` |
-| Inner overview / machines / lazygit / shell | `Ctrl+w` / `Ctrl+s` / `Ctrl+g` / `Ctrl+e` |
-
-How it works:
-
-- `prefix + c` means "act on outer tmux"
-- `prefix + Ctrl+c` means "forward outer prefix + c to inner tmux"
-- this keeps outer and inner controls available at the same time, without mode switching
-
-### Ghostty single-keystroke shortcuts (optional)
-
-Defined in **`ghostty-keys.conf`** in this repo (the source of truth for this layer).
-tui-zening's `setup.sh` deploys it next to the Ghostty config as `zengarden-keys.conf`,
-included via `config-file = ?zengarden-keys.conf`.
-
-Ghostty adds a helper layer on top of tmux:
-
-- `Alt+...` skips the prefix for the full **outer** prefix-based binding set
-- `Ctrl+Alt+...` skips the prefix for selected **inner** bindings
-- prefix-free inner bindings like `Ctrl+Alt+h/j/k/l` still work natively in tmux and do not need a Ghostty entry
-
-| Action | Ghostty shortcut | Equivalent tmux input |
-|---|---|---|
-| Outer split horizontal | `Alt+\` | `prefix + \` |
-| Outer split vertical | `Alt+-` | `prefix + -` |
-| Outer bottom pane 25% | `Alt+=` | `prefix + =` |
-| Outer right pane 33% | `Alt+/` | `prefix + /` |
-| Outer zoom pane | `Alt+z` | `prefix + z` |
-| Outer new window | `Alt+c` | `prefix + c` |
-| Outer close pane | `Alt+x` | `prefix + x` |
-| Outer swap pane down / up | `Alt+.` / `Alt+,` | `prefix + .` / `prefix + ,` |
-| Outer swap window left / right | `Alt+p` / `Alt+n` | `prefix + p` / `prefix + n` |
-| Outer resize coarse | `Alt+←/↓/↑/→` | `prefix + ←/↓/↑/→` |
-| Outer reload config | `Alt+r` | `prefix + r` |
-| Outer copy mode | `Alt+[` | `prefix + [` |
-| Outer next waiting window / window before | `Alt+a` / `` Alt+` `` | `prefix + a` / `` prefix + ` `` |
-| Outer overview / machines / lazygit / shell | `Alt+w` / `Alt+s` / `Alt+g` / `Alt+e` | `prefix + w` / `s` / `g` / `e` |
-| Inner select window 1..9 | `Ctrl+Alt+1..9` | `Ctrl+Alt+1..9` |
-| Inner next window | `Ctrl+Alt+Tab` | `Ctrl+Alt+Tab` |
-| Inner new window | `Ctrl+Alt+c` | `prefix + Ctrl+c` |
-| Inner close pane | `Ctrl+Alt+x` | `prefix + Ctrl+x` |
-| Inner zoom toggle | `Ctrl+Alt+z` | `prefix + Ctrl+z` |
-| Inner reload config | `Ctrl+Alt+r` | `prefix + Ctrl+r` |
-| Inner split horizontal | `Ctrl+Alt+\` | `prefix + Ctrl+\` |
-| Inner split vertical | `Ctrl+Alt+-` | `prefix + Ctrl+-` |
-| Inner bottom pane 25% | `Ctrl+Alt+=` | `prefix + Ctrl+=` |
-| Inner right pane 33% | `Ctrl+Alt+/` | `prefix + Ctrl+/` |
-| Inner swap pane down / up | `Ctrl+Alt+.` / `Ctrl+Alt+,` | `prefix + Ctrl+.` / `prefix + Ctrl+,` |
-| Inner copy mode | `Ctrl+Alt+[` | `prefix + Ctrl+[` |
-| Inner swap window left / right | `Ctrl+Alt+p` / `Ctrl+Alt+n` | `prefix + Ctrl+p` / `prefix + Ctrl+n` |
-| Inner resize coarse | `Ctrl+Alt+←/↓/↑/→` | `prefix + Ctrl+←/↓/↑/→` |
-| Inner next waiting window / window before | `Ctrl+Alt+a` / `` Ctrl+Alt+` `` | `prefix + Ctrl+a` / `` Ctrl+` `` |
-| Inner overview / machines / lazygit / shell | `Ctrl+Alt+w` / `s` / `g` / `e` | `prefix + Ctrl+w` / `s` / `g` / `e` |
+**How it works.** `ghostty-keys.conf` (deployed by tui-zening as `zengarden-keys.conf`) lets Ghostty type the prefix for you. `tmux.conf` looks
+at what the pane runs: ssh, mosh, `zen ssh` or a tmux means there is a far tmux, and the key is passed on to it. A program over ssh with no
+tmux on the far side gets the bare keys; use `Alt` there.
 
 `Shift+Enter` (a new line in an agent's prompt) reaches the agent through both layers.
 
-Maintenance rules for future updates:
-
-- Avoid adding bindings that require `Shift` for normal use; prefer letters, arrows, or unshifted punctuation.
-- Keep the mapping pattern aligned across layers: outer tmux, inner tmux, then Ghostty shortcut if one exists.
-- If an outer binding changes and it has an inner equivalent, update the inner `Ctrl+...` form to match the same semantic action.
-- Keep the full outer Ghostty alias set aligned with prefix-based outer actions: resize, split, toggle pane layouts, zoom, new/close, swaps, reload, and copy mode.
-- If an action has a Ghostty shortcut, update the matching line in `ghostty-keys.conf` (this repo) at the same time.
-- Prefix-free inner bindings belong to tmux root-table bindings; prefix-based inner bindings belong to the `prefix + Ctrl+...` family.
-- Document the tmux binding first, then the Ghostty shortcut as a convenience alias.
+For changes: an action is one variable in `tmux.conf`, bound twice (plain and with Ctrl), with two lines in `ghostty-keys.conf` and one place
+in `zen keys`. No Shift. The tests press every key in the three cases: local, far with REMOTE off, far with REMOTE on.
 
 ## Status Bar
 

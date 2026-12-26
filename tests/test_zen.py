@@ -50,7 +50,7 @@ class Case(unittest.TestCase):
 
     def inside(self, inner):
         """An outer server whose window shows the inner one, like ssh would."""
-        return self.server("outer", f"env -u TMUX -u TMUX_PANE HOME={inner.home} TMUX_TMPDIR={inner.home} TERM=xterm-256color tmux -L zg attach")
+        return self.server("outer", f"exec env -u TMUX -u TMUX_PANE HOME={inner.home} TMUX_TMPDIR={inner.home} TERM=xterm-256color tmux -L zg attach")
 
     def keylog(self, s, asks=r"\033[>4;2m"):
         log = s.home / "keys"
@@ -95,7 +95,7 @@ class Keys(Case):
         s = self.server("binds")
         prefix = {re.sub(r"^\\(.)$", r"\1", line.split()[3 if line.split()[1] != "-r" else 4].strip("\"'"))
                   for line in s.tmux("list-keys", "-T", "prefix").splitlines()}
-        names = {"backslash": "\\", "minus": "-", "equal": "=", "slash": "/", "left_bracket": "[", "comma": ",", "period": ".", "backquote": "`",
+        names = {"backslash": "\\", "minus": "-", "equal": "=", "slash": "/", "left_bracket": "[", "right_bracket": "]", "comma": ",", "period": ".", "backquote": "`",
                  "left": "Left", "down": "Down", "up": "Up", "right": "Right"}
         outer, inner = set(), set()
         for combo in ghostty_keys():
@@ -173,6 +173,85 @@ class Keys(Case):
                 wait(lambda: count(outer) == was[0] + 1, "a new outer window")
                 self.assertEqual(count(inner), was[1] + 2)
                 term.send(b"\x1b1")
+
+    def test_one_rule_in_all_three_cases(self):
+        """Alt: the tmux in front. Ctrl+Alt: the far one, without one the same as Alt. REMOTE: both the far one.
+        And no key ever ends up as text in the program."""
+        keys = {k: v for k, v in ghostty_keys().items() if k.split("+")[-1] not in "gesr"}       # popups and menus, see below
+        plain = {"h": b"h", "l": b"l", **{str(n): b"%d" % n for n in (1, 2, 3)}, "tab": b"\t"}
+        keys.update({f"alt+{k}": b"\x1b" + v for k, v in plain.items()})
+        keys.update({"ctrl+alt+h": b"\x1b[104;7u", "ctrl+alt+l": b"\x1b[108;7u"})
+        shape = "#{window_id} #{window_index} #{pane_id} #{pane_index} #{window_panes} #{window_zoomed_flag} #{pane_in_mode} #{session_windows}"
+        sizes = " #{pane_width}x#{pane_height} of #{window_width}x#{window_height}"
+        silent = {"a", "r", "x", "4", "5", "6", "7", "8", "9", "1", "right_bracket", "down", "up"}      # nothing to see from here
+        for case in ("local", "far", "far, REMOTE"):
+            inner = self.server("inner", None)
+            log, command = self.keylog(inner, "")
+            inner.start(command)
+            outer = self.inside(inner) if case != "local" else None
+            servers = [s for s in (outer, inner) if s]
+            term = servers[0].attach()
+            wait(log.exists, "the key log")
+            term.read(1)
+            if "REMOTE" in case:
+                term.send(b"\x1b[24~")
+            for combo, sent in keys.items():
+                name = combo.split("+")[-1]
+                with self.subTest(case=case, key=combo):
+                    for s in servers:       # window 2 of 3, its left pane active
+                        first = s.tmux("list-windows", "-F", "#{window_id}#{?@first,!,}").splitlines()
+                        first = next((w[:-1] for w in first if w.endswith("!")), first[0])
+                        s.tmux("set-option", "-w", "-t", first, "@first", "1")
+                        main = s.tmux("list-panes", "-t", first, "-F", "#{pane_id}#{?@main,!,}").splitlines()
+                        main = next((p[:-1] for p in main if p.endswith("!")), main[0])
+                        s.tmux("set-option", "-p", "-t", main, "@main", "1")
+                        s.tmux("copy-mode", "-q", "-t", main)
+                        s.tmux("kill-window", "-a", "-t", first)
+                        s.tmux("kill-pane", "-a", "-t", main)
+                        s.tmux("split-window", "-d", "-h", "-t", main, "sleep 999")
+                        s.tmux("swap-pane", "-d", "-s", f"{first}.1", "-t", main, check=False)
+                        s.tmux("select-pane", "-t", main)
+                        s.tmux("new-window", "-d", "-b", "-t", first, "sleep 999")
+                        s.tmux("new-window", "-d", "-a", "-t", first, "sleep 999")
+                        s.tmux("select-window", "-t", "main:1")
+                        s.tmux("select-window", "-t", first)
+                        s.tmux("select-pane", "-t", main)
+                    term.read(0.2)
+                    typed, before = log.read_text(), [s.show(shape + sizes) for s in servers]
+                    term.send(sent)
+                    term.read(0.3)
+                    if name == "x":
+                        term.send(b"n")
+                    after = [s.show(shape + sizes) for s in servers]
+                    self.assertEqual(log.read_text(), typed, "typed into the program")
+                    want = servers[0] if case == "local" or (case == "far" and "ctrl" not in combo) else inner
+                    # A split outside makes the inner one smaller: that alone is no action in there
+                    acted = lambda s, a, b: a != b and (s is outer or a.split(" of ")[1] == b.split(" of ")[1] or a.split(" ")[:8] != b.split(" ")[:8])
+                    changed = [s for s, a, b in zip(servers, before, after) if acted(s, a, b)]
+                    if changed or name not in silent | {"2", "h"}:
+                        self.assertEqual(changed, [want])
+            for s in reversed(servers):
+                s.close()
+
+    def test_popups_and_menus_follow_the_same_rule(self):
+        s = self.server("popup")
+        (s.home / ".config/zening").mkdir(parents=True)
+        (s.home / ".config/zening/machines").write_text("mini=me@mini.example\n")
+        s.tmux("respawn-pane", "-k", "-c", str(s.home))
+        term = s.attach()
+        term.read(1)
+        for mods in ("alt", "ctrl+alt"):
+            for key, sign, leave in (("s", "mini", b"q"), ("g", "No git repository", b"q"), ("e", "popup-shell", b"exit\r"), ("r", "Config reloaded", b"")):
+                with self.subTest(key=f"{mods}+{key}"):
+                    term.seen = b""
+                    term.send(ghostty_keys()[f"{mods}+{key}"])
+                    term.read(0.7)
+                    if key == "e":
+                        term.send(b"echo popup-sh''ell\r")
+                    wait(lambda: sign in re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", term.seen.decode(errors="replace"))
+                         or (key == "g" and "lazygit is not installed" in term.seen.decode(errors="replace")), sign)
+                    term.send(leave)
+                    term.read(0.7)
 
     def test_a_second_load_adds_nothing(self):
         s = self.server("reload")
@@ -324,6 +403,8 @@ sleep 60''')
         term.send(b"1")
         wait(lambda: s.show("#{window_name}") == "mini", "the window of mini")
         wait(lambda: len((s.home / "calls").read_text().splitlines()) == 2, "the second connection")
+        s.tmux("split-window", "-d", "sleep 99")
+        self.assertEqual(s.tmux("list-panes", "-F", "=#{@zen_far}").splitlines(), ["=1", "="], "Ctrl+Alt goes there, but not from a local pane beside it")
         s.tmux("select-window", "-t", "main:1")
         term.send(ghostty_keys()["alt+s"])
         term.read(1)
