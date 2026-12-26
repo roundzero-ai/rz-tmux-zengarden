@@ -712,6 +712,24 @@ class Boundary(Case):
 
 
 class Status(Case):
+    def test_the_colour_says_which_tab_and_the_mark_what_it_does(self):
+        s = self.server("marks", None)
+        s.start("sleep 999")
+        s.tmux("rename-window", "one")
+        for name in ("two", "three"):
+            s.tmux("new-window", "-d", "-n", name, "sleep 999")
+        s.attach().read(1)
+        tab = lambda n: s.tmux("display-message", "-p", "-t", f"main:{n}", "#{E:@zen_tab_other}").strip()
+        two, three = tab(2), tab(3)
+        self.assertRegex(two, r"#\[fg=colour183\]2:two")
+        self.assertNotIn("●", two)
+        s.tmux("set-option", "-w", "-t", "main:3", "@zen_busy", "1")
+        self.assertRegex(tab(3), r"#\[fg=colour75\]◐ #\[fg=colour114\]3:three")
+        s.tmux("respawn-window", "-k", "-t", "main:2", "sleep 1; printf '\\a'; exec sleep 999")
+        s.tmux("select-window", "-t", "main:1")         # respawn has brought it to the front
+        wait(lambda: "●" in tab(2), "the bell")
+        self.assertRegex(tab(2), r"#\[fg=colour214\]#\[bold\]● #\[fg=colour183\]2:two")
+
     def test_a_folder_name_is_never_run(self):
         s = self.server("quote", None)
         folder = s.home / "a b $(touch ran) 'c"

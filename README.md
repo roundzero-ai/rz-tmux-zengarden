@@ -48,8 +48,10 @@ With several coding agents open, the question is always which one needs you. The
 
 | Mark | Meaning |
 |---|---|
-| `◐` | an agent works in this tab |
-| `●` (amber) | it finished or asks something, and you have not looked since |
+| `◐` sky | an agent works in this tab |
+| `●` amber, the name bold | it finished or asks something, and you have not looked since |
+
+The name keeps the colour of its tab: the colour says **which** tab, the mark in front **what it does**.
 
 - `Option+a` goes to the tab that has waited longest; `` Option+` `` goes back.
 - `Option+w` shows all tabs with a live preview.
@@ -130,7 +132,7 @@ in `zen keys`. No Shift. The tests press every key in the three cases: local, fa
 ## Status Bar
 
 ```
- ≋ ZenGarden                      1:project  2:Fix the login redirect ◐  3:user@remote ●
+ ≋ ZenGarden                      1:project  ◐ 2:Fix the login redirect  ● 3:user@remote
   session   ● 1 waits  ◐ 1 works              CPU 18% │ UMA 8.2G/16G 51% │ GPU 20% │ 14:35 Fri
 ```
 
@@ -146,7 +148,7 @@ One rule: **cool colours tell things apart, warm ones want something from you.**
 |---|---|
 | Sky | in front of you, chosen: the active pane, menus, what you mark |
 | Green, violet, teal, … | the tabs by their number; green also: all is well |
-| **Amber** | look here: a tab that waits, uncommitted changes, a number from 50 % |
+| **Amber** | look here: the `●` of a tab that waits, uncommitted changes, a number from 50 % |
 | **Coral** | REMOTE mode, a number from 80 % |
 
 The prompt and the setup of tui-zening use the same colours.
@@ -156,9 +158,9 @@ The prompt and the setup of tui-zening use the same colours.
 Tabs use **native `#{W:...}` tmux format** for instant updates on switch — no `status-interval` delay.
 
 - **Active tab**: rounded pill (Nerd Font) in the colour of the tab
-- **Inactive tab**: dim text in its colour, no pill
+- **Inactive tab**: its name in that colour, no pill
 - **Click targets**: tabs are wrapped with explicit tmux mouse ranges for reliable click-to-switch behavior
-- **Flags**: `●` waits for you, `◐` agent works, `!` new output (not for agents and ssh, which redraw all the time), `Z` zoomed, `|…` several panes
+- **In front**: `●` waits for you, `◐` agent works. **Behind**: `!` new output (not for agents and ssh, which redraw all the time), `Z` zoomed, `|…` several panes
 
 ### REMOTE mode
 
@@ -168,7 +170,7 @@ In REMOTE mode (`Option+0`, or F12) all outer tabs dim to grey and the brand pil
 |---|---|---|
 | Brand pill | Blue `≋ ZenGarden` | Coral `⇥ REMOTE` |
 | Active tab | Pill in the colour of the tab | Muted grey pill |
-| Inactive tabs | Dim text in the colour of the tab | Dim grey text |
+| Inactive tabs | Text in the colour of the tab | Dim grey text |
 
 **Status layout:**
 - **UMA machines** (M-series Macs, Jetson/Orin, GB10 UMA): `CPU` · `UMA` · `GPU`
