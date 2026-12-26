@@ -52,6 +52,30 @@ To change one of these, change both repos, this one first, so that the old
 tui-zening still works with it. `verify.sh` and the `Boundary` tests enforce it:
 nothing is installed from here, and it runs in an empty home.
 
+## The look
+
+One palette for tmux, the scripts, tui-zening's prompt and what both print.
+`verify.sh` fails on any other colour.
+
+| 256 | Hex | Is |
+|---|---|---|
+| 75 | `#5fafff` | sky: in front, chosen, the brand |
+| 114 | `#87d787` | green: fine, done |
+| 183 | `#d7afff` | violet: tools, Python, dry run |
+| 80 176 111 150 147 117 | | only to tell tabs apart; cool like the ones above |
+| 214 | `#ffaf00` | amber: attention |
+| 203 | `#ff5f5f` | coral: REMOTE, danger, error |
+| 232 235 238 240 242 244 250 255, 24 | | greys, and deep blue behind white |
+
+- Cool tells things apart, warm wants something from you. Never a warm colour for
+  something that is only one of many.
+- Pills are round. Menus and popups have a round sky border and a title.
+- Words: **tab** (never window), **pane**, **server** (a machine you go to),
+  **remote** (never far), **Option** (Alt only for other keyboards). Code may use
+  tmux's own words.
+- Messages: one short sentence without a full stop, what to press in brackets.
+  In the terminal with a mark: `✓` done, `·` nothing to do, `!` look here, `✗` failed.
+
 ## Keymap change checklist
 
 A binding change is not done until all of these (all in this repo) agree:

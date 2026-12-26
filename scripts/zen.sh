@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # zen.sh — the actions behind the ZenGarden keys; `zen` in a shell
 #
-#   zen next [client]        go to the window that has waited for you the longest
-#   zen machines [client]    menu of your machines
-#   zen go NAME [client]     window of that machine: the open one, or a new one
+#   zen next [client]        go to the tab that has waited for you the longest
+#   zen machines [client]    menu of your servers
+#   zen go NAME [client]     tab of that server: the open one, or a new one
 #   zen ssh TARGET           ssh that comes back by itself after a lost connection
 #   zen git                  lazygit in this folder
 #   zen keys                 the keys on one page
@@ -20,6 +20,8 @@ MACHINES="${ZEN_MACHINES:-$HOME/.config/zening/machines}"
 say() {   # client text
     if [[ -n "${TMUX:-}" ]]; then tmux display-message ${1:+-c "$1"} " $2"; else echo "$2"; fi
 }
+
+note() { printf '  \033[38;5;214m!\033[0m %s\n' "$1"; }          # in the terminal
 
 # "name target" per machine. Only plain names: they become part of tmux commands.
 machines() {
@@ -48,7 +50,7 @@ next() {
     window=$(tmux list-windows -a -F '#{window_bell_flag} #{window_activity} #{session_name}:#{window_index}' \
         | sort -k2,2n | sed -n 's/^1 [0-9]* //p' | head -1)
     if [[ -n "$window" ]]; then tmux switch-client ${1:+-c "$1"} -t "$window"
-    else say "${1:-}" "No window waits for you"; fi
+    else say "${1:-}" "No tab waits for you"; fi
 }
 
 menu() {
@@ -59,16 +61,16 @@ menu() {
         items+=("$name" "$key" "run-shell -b \"$SELF go $name '$client'\"")
     done <<< "$(machines)"
     if (( ${#items[@]} )); then
-        tmux display-menu ${client:+-c "$client"} -T " Machines " -x C -y C "${items[@]}"
+        tmux display-menu ${client:+-c "$client"} -T " Servers " -x C -y C "${items[@]}"
     else
-        say "$client" "No machines yet: list them in ~/.config/zening/machines"
+        say "$client" "No servers yet: list them in ~/.config/zening/machines"
     fi
 }
 
 go() {
     local name=${1:?name of a machine} client=${2:-} target window
     target=$(machines | awk -v name="$name" '$1 == name {print $2; exit}')
-    [[ -n "$target" ]] || { say "$client" "No machine called $name"; return 1; }
+    [[ -n "$target" ]] || { say "$client" "No server called $name"; return 1; }
     [[ -n "${TMUX:-}" ]] || connect "$target"
     window=$(tmux list-windows -a -F '#{@zen_machine} #{window_id}' | awk -v target="$target" '$1 == target {print $2; exit}')
     if [[ -z "$window" ]]; then
@@ -98,11 +100,11 @@ connect() {
         printf '\0337\033[r\0338\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l\033[?1004l\033[?2004l\033[?2031l\033[>4m\033[0m\033(B\017\033[0 q\033[?1l\033>\033[?25h\r\n'
         if [[ -e "$mark" ]]; then wait=1; CONNECTED=1; fi
         if [[ -n "${CONNECTED:-}" ]]; then
-            echo "Connection to $target lost. Next try in ${wait} s (Enter: now, q: close)"
+            note "Connection to $target lost. Next try in ${wait} s (Enter: now, q: close)"
             read -rsn1 -t "$wait" key && [[ "$key" == q ]] && exit 255
             wait=$(( wait < 15 ? wait * 2 : 15 ))
         else
-            echo "No connection to $target. Enter: try again, q: close"
+            note "No connection to $target (Enter: try again, q: close)"
             read -rsn1 key && [[ "$key" != q ]] || exit 255
         fi
     done
@@ -155,8 +157,8 @@ open_link() {
 }
 
 git_ui() {
-    if ! command -v lazygit >/dev/null; then echo "lazygit is not installed: https://github.com/jesseduffield/lazygit"
-    elif ! git rev-parse --git-dir >/dev/null 2>&1; then echo "No git repository here: $PWD"
+    if ! command -v lazygit >/dev/null; then note "lazygit is not installed: https://github.com/jesseduffield/lazygit"
+    elif ! git rev-parse --git-dir >/dev/null 2>&1; then note "No git repository here: $PWD"
     else exec lazygit; fi
     read -rsn1 -t 5
 }

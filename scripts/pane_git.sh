@@ -27,14 +27,14 @@ if [[ "$pane_active" == "1" && -n "$pane_pid" ]]; then
     fi
 fi
 
-printf '#[fg=colour244]dir:#[fg=colour51] %s' "$dir_name"
+printf '#[fg=colour244]dir:#[fg=colour75] %s' "$dir_name"
 
 if [[ "$pane_active" != "1" ]]; then
     exit 0
 fi
 
 if [[ -n "$venv_name" ]]; then
-    printf ' #[fg=colour244]venv:#[fg=colour220] %s' "$venv_name"
+    printf ' #[fg=colour244]venv:#[fg=colour183] %s' "$venv_name"
 fi
 
 repo_root=$(git -C "$path" rev-parse --show-toplevel 2>/dev/null) || exit 0
@@ -71,5 +71,5 @@ fi
 if [[ "$dirty" == "1" ]]; then
     printf ' #[fg=colour244]git:#[fg=colour214] %s*' "$branch"
 else
-    printf ' #[fg=colour244]git:#[fg=colour82] %s' "$branch"
+    printf ' #[fg=colour244]git:#[fg=colour114] %s' "$branch"
 fi

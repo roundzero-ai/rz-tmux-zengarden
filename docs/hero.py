@@ -13,7 +13,7 @@ from rig import Server  # noqa: E402
 
 COLS, ROWS = 142, 27
 B, D, N = "\033[1m", "\033[38;5;244m", "\033[0m"
-blue, green, amber, violet = (f"\033[38;5;{n}m" for n in (75, 114, 214, 141))
+blue, green, amber, violet = (f"\033[38;5;{n}m" for n in (75, 114, 214, 183))
 
 AGENT = f"""
 {B}> The login test fails now and then. Find out why and fix it.{N}
@@ -51,10 +51,10 @@ conf = (s.home / ".tmux.conf")
 # No name of the machine that draws it, and the same numbers each time
 conf.write_text(conf.read_text().replace("#{user}", "you").replace("#{host_short}", "studio").replace("%H:%M", "09:41").replace("%a %b %d", "Tue Mar 03"))
 part = lambda name, label, value, colour: f"#[fg={colour}]{label} {value}#[default]"
-line = " #[fg=colour238]│ ".join((part("", "CPU", " 23%", "colour82"), part("", "UMA", "41G/128G 32%", "colour82"), part("", "GPU", " 64%", "colour214")))
+line = " #[fg=colour238]│ ".join((part("", "CPU", " 23%", "colour114"), part("", "UMA", "41G/128G 32%", "colour114"), part("", "GPU", " 64%", "colour214")))
 (s.home / ".tmux/scripts/status_stats.sh").write_text(f"#!/bin/sh\nprintf '%s' '{line}'\n")
 (s.home / ".tmux/scripts/agents.sh").write_text("#!/bin/sh\nprintf '%s' '#[fg=colour214]#[bold]● 1 waits#[nobold]  #[fg=colour75]◐ 2 work'\n")
-(s.home / ".tmux/scripts/pane_git.sh").write_text("#!/bin/sh\nprintf '%s' '#[fg=colour244]dir:#[fg=colour51] shop'; [ \"$3\" = 1 ] && printf '%s' ' #[fg=colour244]git:#[fg=colour214] fix/login*'\n")
+(s.home / ".tmux/scripts/pane_git.sh").write_text("#!/bin/sh\nprintf '%s' '#[fg=colour244]dir:#[fg=colour75] shop'; [ \"$3\" = 1 ] && printf '%s' ' #[fg=colour244]git:#[fg=colour214] fix/login*'\n")
 for name, text in (("agent", AGENT), ("shell", SHELL), ("server", SERVER)):
     (s.home / name).write_text(text.strip("\n"))
 show = lambda name: f"cat {s.home}/{name}; exec sleep 999"

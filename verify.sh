@@ -6,7 +6,7 @@
 #  Also run by CI (.github/workflows/verify.yml).
 #
 #    1. syntax of every shell script, and shellcheck (when installed)
-#    2. the boundary to tui-zening, and nothing private in this public repo
+#    2. the look, the boundary to tui-zening, and nothing private in this public repo
 #    3. the tests: real tmux servers on private sockets, about a minute
 #       (bash verify.sh --quick leaves them out)
 # ============================================================
@@ -28,7 +28,11 @@ else
     echo "  skip  shellcheck not installed (CI runs it)"
 fi
 
-echo "==> 2/3 the boundary, and nothing private"
+echo "==> 2/3 the look, the boundary, and nothing private"
+# One palette (AGENTS.md, "The look")
+if found=$(grep -noE 'colour[0-9]+|[34]8;5;[0-9]+' tmux.conf deploy.sh scripts/*.sh | grep -vE '(colour|;)(75|114|183|80|176|111|150|147|117|214|203|232|235|238|240|242|244|250|255|24)$'); then
+    fail "a colour outside the palette:"; echo "$found"
+else pass "one palette"; fi
 # This repo installs nothing and knows nothing of the one that installs it (AGENTS.md, "The boundary")
 if found=$(grep -nE '(^|[^a-z-])(brew|apt|apt-get|dnf|pacman|sudo) |setup\.sh|\.cache/|zengarden-keys' tmux.conf deploy.sh scripts/*.sh | grep -vE '^[^:]+:[0-9]+: *#'); then
     fail "installing belongs to tui-zening:"; echo "$found"
