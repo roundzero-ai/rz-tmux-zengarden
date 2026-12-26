@@ -5,7 +5,9 @@ A clean, modern tmux setup for coding across MacBook Pro, Mac Studio, DGX Spark,
 ## Features
 
 - **256-color + true color** — optimized for Ghostty terminal
-- **Two-line status bar**: session · CPU · RAM/UMA · GPU · VRAM · clock
+- **See which agent waits for you**: `●` in the tab of a Claude Code, Codex, OpenCode, Hermes, omp … session that finished or asks something, `◐` while it works; one key jumps to it; also across ssh and nested tmux
+- **One key to a machine**: a menu of your hosts, over ssh that reconnects by itself
+- **Two-line status bar**: session · agents · CPU · RAM/UMA · GPU · VRAM · clock
 - **Native window tabs** with per-window color cycling and instant updates on switch
 - **Mouse-aware window tabs**: outer tabs stay clickable; inner mouse events still pass through in nested setups
 - **Vim pane navigation**: `Alt+h/j/k/l` (no prefix) or `prefix + h/j/k/l`
@@ -18,14 +20,45 @@ A clean, modern tmux setup for coding across MacBook Pro, Mac Studio, DGX Spark,
 
 ```bash
 # On any machine (local or via SSH):
-bash ~/Projects/tmux-zengarden/deploy.sh
+bash deploy.sh
 
-# Deploy and reload a live tmux session:
-bash ~/Projects/tmux-zengarden/deploy.sh --reload
+# Deploy and load it into the running tmux (sessions and programs go on):
+bash deploy.sh --reload
 ```
 
 For full environment setup (Ghostty, oh-my-posh theme, fonts, this config) use
-**[roundzero-ai/tui-zening](https://github.com/roundzero-ai/tui-zening)** — its `setup.sh` consumes this repo.
+**[roundzero-ai/rz-tui-zening](https://github.com/roundzero-ai/rz-tui-zening)** — its `setup.sh` consumes this repo.
+
+## Who waits for you
+
+With several coding agents open, the question is always which one needs you. The tabs and the status bar answer it:
+
+| Mark | Meaning |
+|---|---|
+| `◐` | an agent works in this window |
+| `●` (amber) | it finished or asks something, and you have not looked since |
+
+- `prefix + a` (`Alt+a`) goes to the window that has waited longest; `` prefix + ` `` goes back.
+- `prefix + w` (`Alt+w`) shows all windows with a live preview.
+- A tab of an agent is named after its task (the title the agent sets), not `folder>claude`.
+- A command that ran 30 s or longer marks its window too (with tui-zening's shell file).
+
+**How it works.** `scripts/agents.sh` compares each agent's screen with the one a few seconds before. A working agent redraws
+all the time; one that waits stands still. When it stops, the script rings the **terminal bell** in that pane, unless you are
+looking at it. tmux marks the window and passes the bell on to the terminal around it, so the mark also appears on the outer tab
+when the agent runs in a tmux on another machine, and Ghostty asks for attention when it is not in front.
+
+- Nothing to set up in the agents, no hooks. A new agent needs only its program name in `@zen_agents` in `tmux.conf`.
+- You hear of it 7 to 12 seconds after the agent stopped. Work shorter than two looks (up to 10 s) is not noticed.
+- Only checksums of the screen are kept (in `$TMPDIR`), never text.
+
+## Machines
+
+`prefix + s` (`Alt+s`) opens a menu of your machines. It goes to the window of that machine, or opens one with `zen ssh`, which
+tries again by itself after a lost connection (sleep, Wi-Fi, reboot); the tmux over there has kept everything.
+
+The list is `~/.config/zening/machines`, one per line: `[name=]ssh-target`. Without it, the hosts of `~/.ssh/config`. In a shell:
+`zen go NAME`, `zen ssh TARGET`, `zen keys`.
 
 ## Key Bindings
 
@@ -45,6 +78,18 @@ Core controls:
 | Toggle nested passthrough | `F12` |
 | Reload config | `prefix + r` |
 | Copy mode | `prefix + [` -> `v` select -> `y` yank |
+| Keys on one page | `prefix + ?` |
+
+Agents, machines, tools:
+
+| Action | Key |
+|---|---|
+| Next window that waits for you | `prefix + a` |
+| Back to the window before | `` prefix + ` `` |
+| Overview of all windows | `prefix + w` |
+| Pick a machine | `prefix + s` |
+| lazygit in this folder | `prefix + g` |
+| Extra shell in this folder | `prefix + e` |
 
 Panes:
 
@@ -103,6 +148,8 @@ Prefix-based inner actions after outer `Ctrl+Space`:
 | Swap inner window left / right | `Ctrl+p` / `Ctrl+n` |
 | Resize inner pane coarse | `Ctrl+←/↓/↑/→` |
 | Inner copy mode | `Ctrl+[` |
+| Inner next waiting window / window before | `Ctrl+a` / `` Ctrl+` `` |
+| Inner overview / machines / lazygit / shell | `Ctrl+w` / `Ctrl+s` / `Ctrl+g` / `Ctrl+e` |
 
 How it works:
 
@@ -136,6 +183,8 @@ Ghostty adds a helper layer on top of tmux:
 | Outer resize coarse | `Alt+←/↓/↑/→` | `prefix + ←/↓/↑/→` |
 | Outer reload config | `Alt+r` | `prefix + r` |
 | Outer copy mode | `Alt+[` | `prefix + [` |
+| Outer next waiting window / window before | `Alt+a` / `` Alt+` `` | `prefix + a` / `` prefix + ` `` |
+| Outer overview / machines / lazygit / shell | `Alt+w` / `Alt+s` / `Alt+g` / `Alt+e` | `prefix + w` / `s` / `g` / `e` |
 | Inner select window 1..9 | `Ctrl+Alt+1..9` | `Ctrl+Alt+1..9` |
 | Inner next window | `Ctrl+Alt+Tab` | `Ctrl+Alt+Tab` |
 | Inner new window | `Ctrl+Alt+c` | `prefix + Ctrl+c` |
@@ -150,6 +199,10 @@ Ghostty adds a helper layer on top of tmux:
 | Inner copy mode | `Ctrl+Alt+[` | `prefix + Ctrl+[` |
 | Inner swap window left / right | `Ctrl+Alt+p` / `Ctrl+Alt+n` | `prefix + Ctrl+p` / `prefix + Ctrl+n` |
 | Inner resize coarse | `Ctrl+Alt+←/↓/↑/→` | `prefix + Ctrl+←/↓/↑/→` |
+| Inner next waiting window / window before | `Ctrl+Alt+a` / `` Ctrl+Alt+` `` | `prefix + Ctrl+a` / `` Ctrl+` `` |
+| Inner overview / machines / lazygit / shell | `Ctrl+Alt+w` / `s` / `g` / `e` | `prefix + Ctrl+w` / `s` / `g` / `e` |
+
+`Shift+Enter` (a new line in an agent's prompt) reaches the agent through both layers.
 
 Maintenance rules for future updates:
 
@@ -164,15 +217,13 @@ Maintenance rules for future updates:
 ## Status Bar
 
 ```
- ≋ ZenGarden  user@host          1:project  2:folder>nvim  3:user@remote
-  session                        CPU 18% | UMA 8.2G/16G 51% | GPU 20%      14:35 Fri
-  session                        CPU 22% | RAM 12G/64G 19% | GPU 31% | VRAM 4.8G/16G 30%      14:35 Fri
+ ≋ ZenGarden                      1:project  2:Fix the login redirect ◐  3:user@remote ●
+  session   ● 1 waits  ◐ 1 works              CPU 18% │ UMA 8.2G/16G 51% │ GPU 20% │ 14:35 Fri
 ```
 
-- **Line 0** — Brand pill + identity (left) · Colored window tabs (right)
-- **Line 1** — Session pill + PREFIX indicator (left) · cached CPU · RAM/UMA · GPU · VRAM · time (right)
-- **Window tab labels**: idle shell → `folder` · program running → `folder>program` · SSH → `user@host`
-- GPU stats: `top` + `vm_stat` + `ioreg` on Apple Silicon · `tegrastats` on Jetson/Orin · `top` + `free` + `nvidia-smi` on NVIDIA Linux
+- **Line 0** — Brand pill (left) · window tabs (right); too many for the width scroll, the active one stays in view
+- **Line 1** — Session pill, PREFIX indicator, agents (left) · CPU · RAM/UMA · GPU · VRAM · time (right)
+- **Window tab labels**: agent → its task · idle shell → `folder` · program running → `folder>program` · SSH → `user@host`
 
 ### Window Tab Styling
 
@@ -181,7 +232,7 @@ Tabs use **native `#{W:...}` tmux format** for instant updates on switch — no 
 - **Active tab**: Nerd Font rounded pill with colored background
 - **Inactive tab**: dim colored text, no pill
 - **Click targets**: tabs are wrapped with explicit tmux mouse ranges for reliable click-to-switch behavior
-- **Flags**: `Z` for zoomed, `!` for activity
+- **Flags**: `●` waits for you, `◐` agent works, `!` new output (not for agents and ssh, which redraw all the time), `Z` zoomed, `|…` several panes
 
 ### REMOTE Mode (F12) Tab Dimming
 
@@ -195,13 +246,8 @@ When F12 activates REMOTE mode, all outer window tabs dim to grey and the brand 
 
 **Status layout:**
 - **UMA machines** (M-series Macs, Jetson/Orin, GB10 UMA): `CPU` · `UMA` · `GPU`
-- **Discrete GPU machines** (e.g. RTX 4080): `CPU` · `RAM` · `GPU` · `VRAM`
-
-**Detection model:**
-- Apple Silicon (`arm64` macOS): `CPU` · `UMA` · `GPU`
-- Jetson / Orin (`tegrastats`): `CPU` · `UMA` · `GPU`
-- DGX Spark GB10 UMA (`nvidia-smi` GPU name match): `CPU` · `UMA` · `GPU`
-- Linux PC with discrete NVIDIA GPU: `CPU` · `RAM` · `GPU` · `VRAM`
+- **Discrete NVIDIA GPU**: `CPU` · `RAM` · `GPU` · `VRAM`
+- **No GPU found** (Raspberry Pi): `CPU` · `RAM`
 
 **Status colors (line 1 stats):**
 - Green → normal
@@ -238,26 +284,11 @@ All scripts live in `scripts/` and are deployed to `~/.tmux/scripts/` by `deploy
 
 | Script | Called from | Purpose |
 |---|---|---|
-| `ssh_label.sh` | `automatic-rename-format` | Extracts SSH target (`user@host`) from child processes via `ps` |
-| `status_stats.sh` | `status-format[1]` | Combined CPU + RAM/UMA + GPU + VRAM sampler with a short cache to avoid repeated redraw work |
-| `pane_git.sh` | `pane-border-format` | Active pane context: `dir`, active Python env (`venv`/Conda), and cached `git: branch`; inactive panes show `dir` only |
+| `agents.sh` | `status-format[1]` | Notices when an agent stops working; marks, bell and counts (see *Who waits for you*) |
+| `zen.sh` | key bindings, `zen` in a shell | Next waiting window, machines, reconnecting ssh, lazygit, key sheet |
+| `status_stats.sh` | `status-format[1]` | CPU, memory, GPU, with a short cache |
+| `ssh_label.sh` | `automatic-rename-format` | Where the ssh in a pane goes |
+| `pane_git.sh` | `pane-border-format` | Active pane: `dir`, Python env, git branch and dirty mark; inactive panes: `dir` only |
 
-## GPU Stats
-
-**macOS (Apple Silicon)**: Uses `top` for CPU, `vm_stat` for memory, and `ioreg IOAccelerator` for GPU utilization; shows unified memory as `UMA used/total %`.
-
-**Linux / DGX Spark GB10**: Uses `top`, `free`, and `nvidia-smi`. GB10 UMA hosts are detected by GPU name and rendered as `UMA used/total %`.
-
-**Jetson / Orin Nano**: Uses `tegrastats` for CPU, RAM, and `GR3D_FREQ`, and shows shared memory as `UMA used/total %`.
-
-**Discrete NVIDIA Linux GPUs**: Uses `top`, `free`, and one `nvidia-smi` query to show `GPU %` and `VRAM used/total %`. Invalid VRAM reads no longer force the host into `UMA` mode.
-
-## Remote Deploy via SSH
-
-```bash
-rsync -av ~/Projects/tmux-zengarden/ mac-studio:~/Projects/tmux-zengarden/
-ssh mac-studio "bash ~/Projects/tmux-zengarden/deploy.sh"
-
-rsync -av ~/Projects/tmux-zengarden/ dgx-spark:~/Projects/tmux-zengarden/
-ssh dgx-spark "bash ~/Projects/tmux-zengarden/deploy.sh"
-```
+Where the numbers come from: macOS `iostat`, `vm_stat`, `ioreg`; Linux `/proc/stat` (average since the last look) and
+`/proc/meminfo`; Jetson GPU from `/sys`; NVIDIA from one `nvidia-smi` query (a GB10 is told by its name and shows `UMA`).

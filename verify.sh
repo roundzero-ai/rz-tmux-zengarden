@@ -5,63 +5,52 @@
 #  Must pass before any commit is pushed (see AGENTS.md).
 #  Also run by CI (.github/workflows/verify.yml).
 #
-#  Checks:
-#    1. bash -n syntax check on every shell script
-#    2. shellcheck on every shell script (when installed)
-#    3. real tmux parse of tmux.conf on an isolated socket
+#    1. syntax of every shell script, and shellcheck (when installed)
+#    2. nothing private in this public repo
+#    3. the tests: real tmux servers on private sockets, about three minutes
+#       (bash verify.sh --quick leaves them out)
 # ============================================================
 
 set -uo pipefail
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+cd "$(dirname "${BASH_SOURCE[0]}")" || exit 1
 
 FAILURES=0
-
 pass() { echo "  ok    $1"; }
 fail() { echo "  FAIL  $1"; FAILURES=$((FAILURES + 1)); }
 
-SHELL_FILES=(deploy.sh verify.sh scripts/*.sh)
-
-echo "==> 1/3 bash -n syntax check"
-for f in "${SHELL_FILES[@]}"; do
-    if bash -n "$f" 2>&1; then
-        pass "$f"
-    else
-        fail "$f"
-    fi
+echo "==> 1/3 shell scripts"
+for f in deploy.sh verify.sh scripts/*.sh; do
+    if bash -n "$f"; then pass "$f"; else fail "$f"; fi
 done
-
-echo "==> 2/3 shellcheck"
-if command -v shellcheck &>/dev/null; then
-    if shellcheck -S error "${SHELL_FILES[@]}"; then
-        pass "shellcheck -S error"
-    else
-        fail "shellcheck -S error"
-    fi
+if command -v shellcheck >/dev/null; then
+    if shellcheck -S warning deploy.sh verify.sh scripts/*.sh; then pass "shellcheck"; else fail "shellcheck"; fi
 else
-    echo "  skip  shellcheck not installed (CI runs it; brew/apt install shellcheck locally)"
+    echo "  skip  shellcheck not installed (CI runs it)"
 fi
 
-echo "==> 3/3 tmux config parse (isolated socket)"
-if command -v tmux &>/dev/null; then
-    SOCK="zg-verify-$$"
-    if tmux -L "$SOCK" -f /dev/null new-session -d -s verify 2>&1; then
-        if tmux -L "$SOCK" source-file "$SCRIPT_DIR/tmux.conf"; then
-            pass "tmux.conf parses cleanly (tmux $(tmux -V | cut -d' ' -f2))"
-        else
-            fail "tmux.conf has parse errors (see above)"
-        fi
-        tmux -L "$SOCK" kill-server 2>/dev/null
-    else
-        fail "could not start isolated tmux server"
-    fi
+echo "==> 2/3 nothing private"
+# Addresses and home folders; and, where the list of machines exists, every name in it
+private='(^|[^0-9.])(10|127|192\.168|172\.(1[6-9]|2[0-9]|3[01]))(\.[0-9]{1,3}){2,3}([^0-9]|$)|/(Users|home)/[a-z]'
+if found=$(git grep -nIE "$private" -- . ':!verify.sh'); then fail "private address or folder:"; echo "$found"; else pass "no addresses, no home folders"; fi
+machines="$HOME/.config/zening/machines"
+if [[ -r "$machines" ]]; then
+    names=$(sed 's/#.*//' "$machines" | awk 'NF {print $1}' | tr '=@' '\n\n' | grep -E '.{4,}' | sort -u)
+    if [[ -n "$names" ]] && git grep -qIwF "$names"; then fail "a name from $machines is in this repo"; else pass "no machine of yours is named"; fi
+fi
+
+echo "==> 3/3 tests"
+if [[ "${1:-}" == --quick ]]; then
+    echo "  skip  --quick"
+elif ! command -v tmux >/dev/null || ! command -v python3 >/dev/null; then
+    fail "the tests need tmux and python3"
+elif python3 -W ignore -m unittest discover -s tests; then
+    pass "tests ($(tmux -V))"
 else
-    fail "tmux not installed — cannot validate tmux.conf"
+    fail "tests ($(tmux -V))"
 fi
 
 echo ""
-if [[ "$FAILURES" -gt 0 ]]; then
+if (( FAILURES > 0 )); then
     echo "verify: $FAILURES check(s) FAILED — do not push."
     exit 1
 fi
