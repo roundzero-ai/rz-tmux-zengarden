@@ -422,6 +422,7 @@ class Mouse(Case):
                 self.assertFalse((inner.home / "opened").exists(), "a browser on the far machine")
             # Over ssh without a tmux on this side: into the clipboard
             top.tmux("set-environment", "SSH_CONNECTION", "192.0.2.1 1 192.0.2.2 22")
+            term.read(0.5)          # at once it would be a double click, which opens nothing twice
             term.seen = b""
             self.mouse(term, x + offset, y, 8)
             wait(lambda: base64.b64encode(url.encode()) in term.seen, "the link in the clipboard")
