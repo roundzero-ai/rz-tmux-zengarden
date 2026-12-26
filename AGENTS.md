@@ -69,6 +69,8 @@ One palette for tmux, the scripts, tui-zening's prompt and what both print.
 
 - Cool tells things apart, warm wants something from you. Never a warm colour for
   something that is only one of many.
+- In a tab the colour of the name says which one it is and never changes with its state;
+  the mark in front (`●`, `◐`) says what it does. Nothing is dimmed: panes are see-through.
 - Pills are round. Menus and popups have a round sky border and a title.
 - Words: **tab** (never window), **pane**, **server** (a machine you go to),
   **remote** (never far), **Option** (Alt only for other keyboards). Code may use
