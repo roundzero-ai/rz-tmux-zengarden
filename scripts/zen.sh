@@ -113,12 +113,21 @@ connect() {
 open_link() {
     local client=$1 pane=$2 x=$3 y=$4 row=${5#=} url=${6:-} line
     if [[ -z "$url" ]]; then
-        # A long address goes on in the next rows; -J joins them. If the screen has
-        # moved since the click, the row as it was then has to do.
-        y=$(( y - $(tmux display-message -p -t "$pane" '#{?scroll_position,#{scroll_position},0}') ))
-        line=$(tmux capture-pane -pJ -t "$pane" -S "$y" -E "$(( y + 40 ))" | head -1)
+        # A long address goes on in the next rows, and the click may be on any of them:
+        # -J joins rows; go up as long as the joined line still reaches the clicked one
+        local width up=0 found above
+        read -r width above found <<< "$(tmux display-message -p -t "$pane" '#{pane_width} #{history_size} #{?scroll_position,#{scroll_position},0}')"
+        y=$(( y - found ))
+        joined() { tmux capture-pane -pJ -t "$pane" -S "$(( y - $1 ))" -E "$(( y + 40 ))" | head -1; }
+        line=$(joined 0)
+        while (( up < 40 && y - up > -above )); do
+            found=$(joined $(( up + 1 )))
+            (( ${#found} > (up + 1) * width )) || break
+            line=$found up=$(( up + 1 ))
+        done
+        # If the screen has moved since the click, the row as it was then has to do.
         # (Up to the click only: at the right end copy mode shows its position.)
-        [[ "$line" == "${row:0:x+1}"* ]] || line=$row
+        if [[ "${line:up * width}" == "${row:0:x+1}"* ]]; then x=$(( x + up * width )); else line=$row; fi
         # The address at that place, or the only one in the line. A sign like 中 is two columns wide.
         url=$(perl -CSA -e '
             my ($x, $line) = @ARGV;
@@ -130,7 +139,7 @@ open_link() {
                 push @all, $url;
             }
             print $all[0] if @all == 1;' "$x" "$line")
-        [[ -n "$url" ]] || say "$client" "Two links here: click on the one you want"
+        [[ -n "$url" || "$line" != *http*://*http*://* ]] || say "$client" "Two links here: click on the one you want"
     fi
     [[ -n "$url" ]] || return 0
     case "$url" in
@@ -146,7 +155,7 @@ open_link() {
 }
 
 git_ui() {
-    if ! command -v lazygit >/dev/null; then echo "lazygit is not installed (setup.sh --yazi brings it)"
+    if ! command -v lazygit >/dev/null; then echo "lazygit is not installed: https://github.com/jesseduffield/lazygit"
     elif ! git rev-parse --git-dir >/dev/null 2>&1; then echo "No git repository here: $PWD"
     else exec lazygit; fi
     read -rsn1 -t 5
