@@ -83,7 +83,8 @@ connect() {
     trap 'rm -f "$mark"' EXIT
     while :; do
         rm -f "$mark"
-        ssh -t -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 \
+        # A connection of its own: a shared one runs no LocalCommand and hangs with the others
+        ssh -t -o ControlMaster=no -o ControlPath=none -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 \
             -o PermitLocalCommand=yes -o "LocalCommand=touch '$mark'" "$target"
         status=$?
         (( status == 255 )) || exit "$status"           # ssh itself says 255; anything else is a normal end

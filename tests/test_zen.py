@@ -232,10 +232,24 @@ class Agents(Case):
         folder.mkdir(parents=True)
         (folder / "sh").symlink_to("/bin/sh")
         s.tmux("new-window", "-d", f"exec {folder}/sh -c 'while :; do sleep 9; done'")
-        s.tmux("new-window", "-d", "exec sh -c 'cat ~/.claude/x - ; true'")
         s.attach()
         wait(lambda: s.show("#{@zen_agent}", "main:2") == "hermes", "the name", 20)
-        self.assertEqual(s.show("#{@zen_agent}", "main:3"), "")
+
+    def test_who_is_an_agent(self):
+        """The real script, with a ps that says what we want: one pane per command line."""
+        lines = {"claude --resume": "claude", "/opt/x/bin/codex": "codex", "node --no-warnings /x/bin/codex exec": "codex", "python3.11 /x/bin/hermes": "hermes",
+                 "docker exec -it box dsh headless": "dsh", "bash /x/.claude/wrap.sh": "", "ssh hermes": "", "vim pi": "", "less codex": "", "man claude": "",
+                 "docker logs -f hermes": "", "docker exec -it hermes bash": "", "tail -f codex.py": "", "node server.js codex": ""}
+        s = self.server("who")
+        for _ in list(lines)[1:]:
+            s.tmux("new-window", "-d", "exec sleep 99")
+        ttys = s.tmux("list-panes", "-a", "-F", "#{pane_tty}").splitlines()
+        (s.home / "bin").mkdir()
+        (s.home / "bin/ps").write_text("#!/bin/sh\ncat <<'X'\n" + "\n".join(f"{t[5:]} 7 7 {line}" for t, line in zip(ttys, lines)) + "\nX\n")
+        (s.home / "bin/ps").chmod(0o755)
+        env = {**s.env, "TMUX": s.show("#{socket_path},#{pid},0"), "TMPDIR": str(s.home), "PATH": f"{s.home}/bin:{s.env['PATH']}"}
+        subprocess.run(["bash", str(s.home / ".tmux/scripts/agents.sh")], env=env, check=True)
+        self.assertEqual(dict(zip(lines, [a[1:] for a in s.tmux("list-panes", "-a", "-F", "=#{@zen_agent}").splitlines()])), lines)
 
     def test_a_tab_is_named_after_the_task(self):
         s = self.server("name")

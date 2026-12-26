@@ -44,28 +44,35 @@ trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 old='' last=0
 [[ -r "$STATE" ]] && { read -r last; old=$(cat); } < "$STATE"
 [[ "$last" =~ ^[0-9]+$ ]] || last=0
-if (( now - last < 3 )); then
+if (( now - last < 3 && now >= last )); then
     summary
     exit 0
 fi
 
 # ── Which panes run an agent ──────────────────────────────────
-# By the first words of the foreground command, because the program itself is
-# often called node or python; or by the folder of the program (~/.hermes/...).
-# In a container command any word counts.
+# By the name of the foreground program; or, when that is node, python, a shell
+# or docker exec, by what it runs; or by the program's folder (~/.hermes/...).
+# "vim codex" and "ssh hermes" are no agents.
 names=$(tmux show-options -gqv @zen_agents)
 procs=$(ps -axo tty=,pgid=,tpgid=,args= 2>/dev/null | awk -v names="$names" '
     BEGIN { n = split(names, list, " "); for (i = 1; i <= n; i++) agent[list[i]] = 1 }
+    function base(word) { sub(/^.*\//, "", word); sub(/^-/, "", word); sub(/\.(js|mjs|cjs|py)$/, "", word); return word }
     $2 == $3 && !($1 in found) {
         if (match($4, /\/\.[a-z]+\//)) {
             word = substr($4, RSTART + 2, RLENGTH - 3)
             if (word in agent) { found[$1] = word; next }
         }
-        words = ($4 ~ /(docker|podman)$/) ? NF : 5
-        for (i = 4; i <= words && i <= NF; i++) {
-            word = $i
-            sub(/^.*\//, "", word); sub(/^-/, "", word); sub(/\.(js|mjs|cjs|py)$/, "", word)
-            if (word in agent) { found[$1] = word; break }
+        word = base($4)
+        if (word in agent) { found[$1] = word; next }
+        if (word ~ /^(node|bun|bunx|npx|deno|uv|uvx|env|sh|bash|zsh|[Pp]ython[0-9.]*)$/) { skip = 0; first = 5 }
+        else if (word ~ /^(docker|podman)$/ && $5 ~ /^(exec|run)$/)                      { skip = 1; first = 6 }
+        else next
+        # The first word that is no option; in a container command one of those after its name
+        for (i = first; i <= NF; i++) {
+            if ($i ~ /^-/ || skip-- > 0) continue
+            word = base($i)
+            if (word in agent) found[$1] = word
+            if (first == 5 || word in agent) break
         }
     }
     END { for (tty in found) print "/dev/" tty, found[tty] }')
