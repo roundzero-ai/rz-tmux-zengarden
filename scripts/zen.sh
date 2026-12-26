@@ -127,7 +127,7 @@ keys() {
  TOOLS        g       lazygit here        e       extra shell here
 
  WINDOWS      1-9     go to               Tab     next
-              c       new                 p n     move left, right
+              c       new                 ; '     move left, right
 
  PANES        h j k l move focus          arrows  resize
               \       split right         -       split below

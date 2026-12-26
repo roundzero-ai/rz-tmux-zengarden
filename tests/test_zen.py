@@ -2,6 +2,7 @@
 
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -75,7 +76,7 @@ class Keys(Case):
     def test_plain_keys_stay_plain(self):
         """Typing in a shell must not change because the terminal now reports extended keys."""
         plain = {b"a": b"a", b"\r": b"\r", b"\t": b"\t", b"\x7f": b"\x7f", b"\x1b": b"\x1b", b"\x03": b"\x03", b"\x12": b"\x12",
-                 b"\x1b[27;5;99~": b"\x03", b"\x1b[27;5;114~": b"\x12", b"\x1b[27;3;98~": b"\x1bb", b"\x1b[A": b"\x1b[A", b"\x1b[1;5C": b"\x1b[1;5C",
+                 b"\x1b[27;5;99~": b"\x03", b"\x1b[27;5;114~": b"\x12", b"\x1b[27;3;98~": b"\x1bb", b"\x1bp": b"\x1bp", b"\x1bt": b"\x1bt", b"\x1bo": b"\x1bo", b"\x1b[A": b"\x1b[A", b"\x1b[1;5C": b"\x1b[1;5C",
                  "é".encode(): "é".encode(), "修".encode(): "修".encode()}
         for nested in (False, True):
             s = self.server("plain", None)
@@ -93,9 +94,8 @@ class Keys(Case):
 
     def test_every_ghostty_key_has_its_binding_in_both_layers(self):
         s = self.server("binds")
-        prefix = {re.sub(r"^\\(.)$", r"\1", line.split()[3 if line.split()[1] != "-r" else 4].strip("\"'"))
-                  for line in s.tmux("list-keys", "-T", "prefix").splitlines()}
-        names = {"backslash": "\\", "minus": "-", "equal": "=", "slash": "/", "left_bracket": "[", "right_bracket": "]", "comma": ",", "period": ".", "backquote": "`",
+        prefix = {shlex.split(line.split()[3 if line.split()[1] != "-r" else 4])[0] for line in s.tmux("list-keys", "-T", "prefix").splitlines()}
+        names = {"backslash": "\\", "minus": "-", "equal": "=", "slash": "/", "left_bracket": "[", "right_bracket": "]", "semicolon": ";", "quote": "'", "comma": ",", "period": ".", "backquote": "`",
                  "left": "Left", "down": "Down", "up": "Up", "right": "Right"}
         outer, inner = set(), set()
         for combo in ghostty_keys():
@@ -106,7 +106,7 @@ class Keys(Case):
             want = ("C-" if "ctrl" in mods else "") + names.get(key, key)
             if want == "C-[" and want not in prefix:
                 want = "Escape"          # the same key to tmux before 3.5; the test below presses it
-            self.assertIn(want, {p.replace("\\\\", "\\") for p in prefix}, combo)
+            self.assertIn(want, prefix, combo)
         self.assertEqual(outer, inner, "every Alt key has its Ctrl+Alt twin")
 
     def test_keys_act_on_the_layer_they_name(self):
