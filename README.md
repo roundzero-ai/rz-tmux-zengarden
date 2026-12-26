@@ -76,7 +76,7 @@ So on a local tab, and in REMOTE mode, `Alt` and `Ctrl+Alt` do the same. On a Ma
 |---|---|---|---|---|
 | Next window that waits for you | `a` | | Go to window / next | `1`..`9` / `Tab` |
 | Back to the window before | `` ` `` | | New window | `c` |
-| Overview with live preview | `w` | | Move window left / right | `p` / `n` |
+| Overview with live preview | `w` | | Move window left / right | `;` / `'` |
 | Pick a machine | `s` | | Move focus | `h` `j` `k` `l` |
 | lazygit in this folder | `g` | | Split right / below | `\` / `-` |
 | Extra shell in this folder | `e` | | Third on the right / quarter below | `/` / `=` |

@@ -49,7 +49,7 @@ The rule, which has no exceptions: Alt = the tmux in front; Ctrl+Alt = the far
 one, without one the same as Alt; F12 = everything to the far one. The tests
 press every key in all three cases.
 
-Keys to leave alone, because shells and agents use them: Alt+b/f/d/t/o/v/m,
+Keys to leave alone, because shells and agents use them: Alt+b/f/d/t/o/p/v/m,
 Alt+Enter.
 
 Style rules:
