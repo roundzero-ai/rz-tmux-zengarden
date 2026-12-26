@@ -80,7 +80,9 @@ go() {
 connect() {
     local target=${1:?ssh target} mark status key wait=1
     mark=$(mktemp "${TMPDIR:-/tmp}/zen-ssh.XXXXXX") || exit 1
-    trap 'rm -f "$mark"' EXIT
+    # Ctrl+Alt+key goes to the far tmux from this pane (tmux.conf)
+    [[ -n "${TMUX_PANE:-}" ]] && tmux set-option -p -t "$TMUX_PANE" @zen_far 1
+    trap 'rm -f "$mark"; [[ -n "${TMUX_PANE:-}" ]] && tmux set-option -pu -t "$TMUX_PANE" @zen_far 2>/dev/null' EXIT
     while :; do
         rm -f "$mark"
         # A connection of its own: a shared one runs no LocalCommand and hangs with the others
@@ -111,8 +113,11 @@ git_ui() {
 
 keys() {
     cat <<'SHEET'
- Prefix is Ctrl+Space. In Ghostty, Alt+key = prefix, key.
- Add Ctrl for the tmux inside (over ssh): Ctrl+Alt+key.
+ Alt+key        the tmux in front of you      (Mac: Alt is Option)
+ Ctrl+Alt+key   the tmux on the far machine; without one, same as Alt
+ F12            all keys to the far one; F12 again to come back
+
+ Without Ghostty: Ctrl+Space, then the key (or Ctrl and the key).
 
  AGENTS       a       next window that waits for you  (● in its tab)
               `       back to the window before
@@ -121,11 +126,10 @@ keys() {
  MACHINES     s       pick a machine (reconnects by itself)
  TOOLS        g       lazygit here        e       extra shell here
 
- WINDOWS      Alt+1-9  go to              Alt+Tab  next
+ WINDOWS      1-9     go to               Tab     next
               c       new                 p n     move left, right
-              d       detach (all keeps running)
 
- PANES        Alt+hjkl move focus         arrows  resize
+ PANES        h j k l move focus          arrows  resize
               \       split right         -       split below
               /       third on the right  =       quarter below
               z       zoom                x       close
@@ -134,8 +138,8 @@ keys() {
  TEXT         [       copy mode: v select, y copy     ]  paste
               drag    copies              Shift+drag  Ghostty's own
 
- F12          all keys to the tmux inside; F12 again to come back
  r            reload the configuration
+ Ctrl+Space d leave tmux (all keeps running)    Ctrl+Space ? this page
 
  Tab marks    ● waits for you   ◐ agent works   ! new output   Z zoomed
 SHEET

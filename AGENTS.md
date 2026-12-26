@@ -9,7 +9,7 @@ The **source of truth for the entire ZenGarden keymap and tmux experience**:
 
 | File | Owns |
 |---|---|
-| `tmux.conf` | tmux config: outer bindings, inner Ctrl-key layer, status bar, REMOTE mode |
+| `tmux.conf` | tmux config: the keys (one rule), status bar, REMOTE mode |
 | `ghostty-keys.conf` | Ghostty single-keystroke aliases mirroring the tmux keymap |
 | `scripts/*.sh` | who waits for you (`agents.sh`), actions behind the keys (`zen.sh`), status numbers (`status_stats.sh`), SSH window labels (`ssh_label.sh`), pane border context (`pane_git.sh`) |
 | `tests/` | end-to-end tests: a pretend terminal (`rig.py`) drives real tmux servers on private sockets |
@@ -38,25 +38,24 @@ theme, yazi, fonts — those live in the sibling repo **tui-zening**.
 
 A binding change is not done until all of these (all in this repo) agree:
 
-1. `tmux.conf` — the outer binding.
-2. `tmux.conf` — the matching inner `Ctrl+...` form, if the action has an
-   inner equivalent (`prefix + x` ⇒ `prefix + Ctrl+x` forwards to inner tmux).
-3. `ghostty-keys.conf` — the Ghostty alias (`Alt+...` for outer,
-   `Ctrl+Alt+...` for inner). CSI u encoding: prefix is `\x1b[32;5u`
-   (Ctrl+Space); modifier math Ctrl=4, Alt=2, base=1 → Ctrl=`;5u`,
-   Ctrl+Alt=`;7u`.
-4. `README.md` — outer table, inner Ctrl-layer table, and Ghostty shortcut
-   table; and the key sheet in `scripts/zen.sh` (`prefix ?`).
+1. `tmux.conf` — the action as one `%hidden` variable, bound twice: plain, and
+   with Ctrl, where it goes to the far tmux if the pane shows one.
+2. `ghostty-keys.conf` — `Alt+...` and `Ctrl+Alt+...`. CSI u encoding: prefix is
+   `\x1b[32;5u` (Ctrl+Space); modifier math Ctrl=4, Alt=2, base=1 →
+   Ctrl=`;5u`, Ctrl+Alt=`;7u`.
+3. `README.md` (one table) and the key sheet in `scripts/zen.sh` (`prefix ?`).
 
-The tests check that every Ghostty key has its binding in both layers. Keys to
-leave alone, because shells and agents use them: Alt+b/f/d/t/o/v/m, Alt+Enter.
+The rule, which has no exceptions: Alt = the tmux in front; Ctrl+Alt = the far
+one, without one the same as Alt; F12 = everything to the far one. The tests
+press every key in all three cases.
+
+Keys to leave alone, because shells and agents use them: Alt+b/f/d/t/o/v/m,
+Alt+Enter.
 
 Style rules:
 
 - No bindings that require `Shift` for normal use; prefer letters, arrows,
   unshifted punctuation.
-- Keep the semantic pattern aligned across layers: outer tmux → inner tmux
-  (`Ctrl+` prefix-form) → Ghostty alias.
 - Document tmux-native behavior first; Ghostty is a convenience alias layer.
 
 ## Workflow
