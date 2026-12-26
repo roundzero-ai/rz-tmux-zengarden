@@ -54,4 +54,4 @@ elif [[ "$RELOAD" == true ]] && tmux list-sessions >/dev/null 2>&1; then
     tmux source-file "$CONF"
     echo "    Loaded into the running tmux"
 fi
-echo "    Keys on one page: prefix ?"
+echo "    Keys on one page: Option+i, or: zen keys"

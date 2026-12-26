@@ -7,7 +7,7 @@
 #   zen ssh TARGET           ssh that comes back by itself after a lost connection
 #   zen git                  lazygit in this folder
 #   zen keys                 the keys on one page
-#   zen open CLIENT X LINE [LINK]   the link under the mouse, for tmux.conf
+#   zen open CLIENT PANE X Y =ROW [LINK]   the link under the mouse, for tmux.conf
 #
 # Machines: ~/.config/zening/machines, one per line: [name=]ssh-target [...]
 # Without that file, the hosts named in ~/.ssh/config.
@@ -26,8 +26,10 @@ machines() {
     if [[ -r "$MACHINES" ]]; then
         sed 's/#.*//' "$MACHINES" | awk 'NF { name = target = $1
             if (target ~ /=/) { sub(/=.*/, "", name); sub(/^[^=]*=/, "", target) } else sub(/^.*@/, "", name)
+            full[NR] = name
             if (name !~ /^[0-9.]+$/) sub(/\..*/, "", name)
-            print name, target }'
+            short[NR] = name; to[NR] = target; times[name]++ }
+            END { for (i = 1; i <= NR; i++) if (i in to) print (times[short[i]] > 1 ? full[i] : short[i]), to[i] }'
     elif [[ -r "$HOME/.ssh/config" ]]; then
         awk 'tolower($1) == "host" { for (i = 2; i <= NF; i++) if ($i !~ /[*?!]/) print $i, $i }' "$HOME/.ssh/config"
     fi | grep -E '^[A-Za-z0-9._-]+ [A-Za-z0-9._@:-]+$'
@@ -92,7 +94,8 @@ connect() {
         status=$?
         (( status == 255 )) || exit "$status"           # ssh itself says 255; anything else is a normal end
         # Leave the far side's screen, mouse, paste and keyboard modes
-        printf '\033[?1049l\0337\033[r\0338\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l\033[?1004l\033[?2004l\033[?2031l\033[>4m\033[0m\033(B\017\033[0 q\033[?1l\033>\033[?25h\r\n'
+        [[ -z "${TMUX_PANE:-}" || "$(tmux display-message -p -t "$TMUX_PANE" '#{alternate_on}')" == 1 ]] && printf '\033[?1049l'
+        printf '\0337\033[r\0338\033[?1000l\033[?1002l\033[?1003l\033[?1006l\033[?1015l\033[?1004l\033[?2004l\033[?2031l\033[>4m\033[0m\033(B\017\033[0 q\033[?1l\033>\033[?25h\r\n'
         if [[ -e "$mark" ]]; then wait=1; CONNECTED=1; fi
         if [[ -n "${CONNECTED:-}" ]]; then
             echo "Connection to $target lost. Next try in ${wait} s (Enter: now, q: close)"
@@ -108,21 +111,26 @@ connect() {
 # Opens the link in your browser. If this tmux is itself reached over ssh, or has no
 # desktop, the link goes to your clipboard: a browser over there helps nobody.
 open_link() {
-    local client=$1 x=$2 line=$3 url=${4:-} before='' found
-    # No link behind the text: the address written at that place, else the only one in the line
+    local client=$1 pane=$2 x=$3 y=$4 row=${5#=} url=${6:-} line
     if [[ -z "$url" ]]; then
-        while [[ "$line" =~ https?://[^[:space:]\<\>\"\`\|]+ ]]; do
-            found=${BASH_REMATCH[0]}
-            before+=${line%%"$found"*}
-            line=${line#*"$found"}
-            while [[ "$found" == *[.,\;:\!\?\'\)\]\}] ]]; do
-                [[ "$found" == *\(*\) ]] && break
-                found=${found%?}
-            done
-            url=${url:-$found}
-            if (( x >= ${#before} && x < ${#before} + ${#found} )); then url=$found; break; fi
-            before+=$found
-        done
+        # A long address goes on in the next rows; -J joins them. If the screen has
+        # moved since the click, the row as it was then has to do.
+        y=$(( y - $(tmux display-message -p -t "$pane" '#{?scroll_position,#{scroll_position},0}') ))
+        line=$(tmux capture-pane -pJ -t "$pane" -S "$y" -E "$(( y + 40 ))" | head -1)
+        # (Up to the click only: at the right end copy mode shows its position.)
+        [[ "$line" == "${row:0:x+1}"* ]] || line=$row
+        # The address at that place, or the only one in the line. A sign like 中 is two columns wide.
+        url=$(perl -CSA -e '
+            my ($x, $line) = @ARGV;
+            while ($line =~ m{https?://[^\s<>"`|]+}g) {
+                my ($url, $before) = ($&, $`);
+                while ($url =~ /[.,;:!?\x27\])}]$/) { last if $url =~ /\(.*\)$/; chop $url }
+                my $from = length($before) + (() = $before =~ /\p{Ea=W}|\p{Ea=F}/g);
+                if ($x >= $from && $x < $from + length $url) { print $url; exit }
+                push @all, $url;
+            }
+            print $all[0] if @all == 1;' "$x" "$line")
+        [[ -n "$url" ]] || say "$client" "Two links here: click on the one you want"
     fi
     [[ -n "$url" ]] || return 0
     case "$url" in

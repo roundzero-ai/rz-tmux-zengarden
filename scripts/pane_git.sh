@@ -58,7 +58,8 @@ if [[ -z "${branch:-}" ]]; then
     [[ -z "$branch" ]] && branch=$(git -C "$repo_root" rev-parse --short HEAD 2>/dev/null)
     [[ -z "$branch" ]] && exit 0
 
-    if git -C "$repo_root" status --porcelain --ignore-submodules=dirty 2>/dev/null | grep -q .; then
+    # Without the lock: an agent's "git commit" at this moment would fail on it
+    if git --no-optional-locks -C "$repo_root" status --porcelain --ignore-submodules=dirty 2>/dev/null | grep -q .; then
         dirty=1
     else
         dirty=0
