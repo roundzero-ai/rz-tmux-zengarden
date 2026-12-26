@@ -1,0 +1,329 @@
+"""End to end on real tmux servers with private sockets: python3 -m unittest discover -s tests"""
+
+import os
+import re
+import subprocess
+import sys
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from rig import REPO, Server, wait
+
+# Writes each read from the keyboard as one line; asks for extended keys the way coding agents do
+KEYLOG = r'''import os, sys, tty
+out = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+tty.setraw(0)
+os.write(1, sys.argv[2].encode().decode("unicode_escape").encode())
+os.write(out, b"ready\n")
+while True:
+    os.write(out, repr(os.read(0, 99)).encode() + b"\n")
+'''
+
+# Works (its screen changes) while the file exists, then stands still
+AGENT = r'''import os, sys, time
+n = 0
+print("agent", flush=True)
+while True:
+    if os.path.exists(sys.argv[1]):
+        n += 1
+        print(f"\rworking {n}", end="", flush=True)
+    time.sleep(0.2)
+'''
+
+
+def ghostty_keys():
+    """{'alt+a': b'...'} from ghostty-keys.conf"""
+    found = {}
+    for line in (REPO / "ghostty-keys.conf").read_text().splitlines():
+        if m := re.match(r"keybind = (.+?)=text:(.+)$", line):
+            found[m[1]] = m[2].encode().decode("unicode_escape").encode()
+    return found
+
+
+class Case(unittest.TestCase):
+    def server(self, name, command="/bin/sh"):
+        s = Server(name)
+        self.addCleanup(s.close)
+        return s.start(command) if command else s
+
+    def inside(self, inner):
+        """An outer server whose window shows the inner one, like ssh would."""
+        return self.server("outer", f"env -u TMUX -u TMUX_PANE HOME={inner.home} TMUX_TMPDIR={inner.home} TERM=xterm-256color tmux -L zg attach")
+
+    def keylog(self, s, asks=r"\033[>4;2m"):
+        log = s.home / "keys"
+        (s.home / "keylog.py").write_text(KEYLOG)
+        return log, f"python3 {s.home}/keylog.py {log} '{asks}'"
+
+
+class Keys(Case):
+    def test_shift_enter_reaches_the_agent_through_every_layer(self):
+        for nested in (False, True):
+            with self.subTest(nested=nested):
+                s = self.server("keys", None)
+                log, command = self.keylog(s)
+                s.start(command)
+                term = (self.inside(s) if nested else s).attach()
+                wait(log.exists, "the key log")
+                term.read(1)
+                term.send(b"\x1b[27;2;13~")
+                wait(lambda: len(log.read_text().splitlines()) > 1, "the key")
+                self.assertIn(log.read_text().splitlines()[1], (r"b'\x1b[27;2;13~'", r"b'\x1b[13;2u'"))
+
+    def test_plain_keys_stay_plain(self):
+        """Typing in a shell must not change because the terminal now reports extended keys."""
+        plain = {b"a": b"a", b"\r": b"\r", b"\t": b"\t", b"\x7f": b"\x7f", b"\x1b": b"\x1b", b"\x03": b"\x03", b"\x12": b"\x12",
+                 b"\x1b[27;5;99~": b"\x03", b"\x1b[27;5;114~": b"\x12", b"\x1b[27;3;98~": b"\x1bb", b"\x1b[A": b"\x1b[A", b"\x1b[1;5C": b"\x1b[1;5C",
+                 "é".encode(): "é".encode(), "修".encode(): "修".encode()}
+        for nested in (False, True):
+            s = self.server("plain", None)
+            log, command = self.keylog(s, "")
+            s.start(command)
+            term = (self.inside(s) if nested else s).attach()
+            wait(log.exists, "the key log")
+            term.read(1)
+            for sent, expected in plain.items():
+                with self.subTest(nested=nested, sent=sent):
+                    before = len(log.read_text().splitlines())
+                    term.send(sent)
+                    wait(lambda: len(log.read_text().splitlines()) > before, "the key")
+                    self.assertEqual(log.read_text().splitlines()[-1], repr(expected))
+
+    def test_every_ghostty_key_has_its_binding_in_both_layers(self):
+        s = self.server("binds")
+        prefix = {re.sub(r"^\\(.)$", r"\1", line.split()[3 if line.split()[1] != "-r" else 4].strip("\"'"))
+                  for line in s.tmux("list-keys", "-T", "prefix").splitlines()}
+        names = {"backslash": "\\", "minus": "-", "equal": "=", "slash": "/", "left_bracket": "[", "comma": ",", "period": ".", "backquote": "`",
+                 "left": "Left", "down": "Down", "up": "Up", "right": "Right"}
+        outer, inner = set(), set()
+        for combo in ghostty_keys():
+            *mods, key = combo.split("+")
+            if key in "123456789" or key == "tab":
+                continue
+            (inner if "ctrl" in mods else outer).add(key)
+            want = ("C-" if "ctrl" in mods else "") + names.get(key, key)
+            if want == "C-[" and want not in prefix:
+                want = "Escape"          # the same key to tmux before 3.5; the test below presses it
+            self.assertIn(want, {p.replace("\\\\", "\\") for p in prefix}, combo)
+        self.assertEqual(outer, inner, "every Alt key has its Ctrl+Alt twin")
+
+    def test_keys_act_on_the_layer_they_name(self):
+        inner = self.server("inner")
+        outer = self.inside(inner)
+        term = outer.attach()
+        wait(lambda: inner.tmux("list-clients"), "the inner client")
+        term.read(1)
+        keys = ghostty_keys()
+        count = lambda s: int(s.show("#{session_windows}"))
+        term.send(keys["alt+c"])
+        wait(lambda: count(outer) == 2, "a new outer window")
+        self.assertEqual(count(inner), 1)
+        term.send(keys["alt+backquote"])
+        wait(lambda: outer.show("#{window_index}") == "1", "the window before")
+        term.read(0.5)
+        term.send(keys["ctrl+alt+c"])
+        wait(lambda: count(inner) == 2, "a new inner window")
+        term.send(keys["ctrl+alt+backquote"])
+        wait(lambda: inner.show("#{window_index}") == "1", "the inner window before")
+        term.send(keys["ctrl+alt+2"])
+        wait(lambda: inner.show("#{window_index}") == "2", "inner window 2")
+        term.send(keys["ctrl+alt+backslash"])
+        wait(lambda: inner.show("#{window_panes}") == "2", "an inner split")
+        self.assertEqual(outer.show("#{window_panes}"), "1")
+        for key, s in (("alt+w", outer), ("ctrl+alt+w", inner), ("alt+left_bracket", outer), ("ctrl+alt+left_bracket", inner)):
+            term.send(keys[key])
+            wait(lambda: s.show("#{pane_in_mode}") == "1", f"the overview of {key}")
+            term.send(b"q")
+            wait(lambda: s.show("#{pane_in_mode}") == "0", f"the end of {key}")
+
+    def test_a_second_load_adds_nothing(self):
+        s = self.server("reload")
+        before = [s.tmux("show-options", "-s"), s.tmux("show-options", "-g"), s.tmux("list-keys")]
+        self.assertEqual(s.tmux("source-file", str(s.home / ".tmux.conf")), "")
+        self.assertEqual([s.tmux("show-options", "-s"), s.tmux("show-options", "-g"), s.tmux("list-keys")], before)
+
+
+class Agents(Case):
+    def agent(self, s, name="codex"):
+        (s.home / f"{name}.py").write_text(AGENT)
+        work = s.home / "work"
+        return work, f"python3 {s.home}/{name}.py {work}"
+
+    def flag(self, s, window):
+        return s.show("#{window_bell_flag}#{?@zen_busy,1,0}", f"main:{window}")
+
+    def test_an_agent_that_stops_is_marked_and_found(self):
+        s = self.server("agent")
+        work, command = self.agent(s)
+        s.tmux("new-window", "-d", command)
+        term = s.attach()
+        work.touch()
+        wait(lambda: self.flag(s, 2) == "01", "◐", 30)
+        self.assertEqual(s.show("#{@zen_agent}", "main:2"), "codex")
+        term.read(6)
+        self.assertEqual(self.flag(s, 2), "01", "no bell while it works")
+        work.unlink()
+        wait(lambda: self.flag(s, 2) == "10", "●", 20)
+        term.seen = b""
+        term.read(6)
+        self.assertIn("1 waits", term.seen.decode(errors="replace") + s.tmux("list-windows"), "the count in the status line")
+        term.send(ghostty_keys()["alt+a"])
+        wait(lambda: s.show("#{window_index}") == "2", "the jump")
+        self.assertEqual(self.flag(s, 2), "00")
+
+    def test_no_bell_for_what_you_look_at(self):
+        s = self.server("look", None)
+        work, command = self.agent(s)
+        s.start(command)
+        term = s.attach()
+        work.touch()
+        wait(lambda: self.flag(s, 1) == "01", "◐", 30)
+        term.read(0.5)
+        term.seen = b""
+        work.unlink()
+        wait(lambda: self.flag(s, 1) == "00", "the end of work", 20)
+        term.read(1)
+        self.assertNotIn(b"\x07", re.sub(rb"\x1b\][^\x07\x1b]*\x07", b"", term.seen))
+
+    def test_the_bell_when_the_terminal_is_not_in_front(self):
+        s = self.server("away", None)
+        work, command = self.agent(s)
+        s.start(command)
+        term = s.attach()
+        term.send(b"\x1b[O")             # the terminal says: focus is elsewhere
+        work.touch()
+        wait(lambda: self.flag(s, 1) == "01", "◐", 30)
+        term.read(0.5)
+        term.seen = b""
+        work.unlink()
+        wait(lambda: self.flag(s, 1)[1] == "0", "the end of work", 20)
+        term.read(1)
+        self.assertIn(b"\x07", re.sub(rb"\x1b\][^\x07\x1b]*\x07", b"", term.seen))
+
+    def test_the_mark_crosses_into_the_outer_tmux(self):
+        inner = self.server("deep", None)
+        work, command = self.agent(inner)
+        inner.start(command)
+        outer = self.inside(inner)
+        outer.attach().read(1)
+        outer.tmux("new-window")          # look at something else
+        work.touch()
+        wait(lambda: self.flag(inner, 1) == "01", "◐ inside", 40)
+        self.assertEqual(self.flag(outer, 1)[0], "0")
+        work.unlink()
+        wait(lambda: self.flag(outer, 1)[0] == "1", "● outside", 20)
+
+    def test_a_redraw_now_and_then_is_not_work(self):
+        s = self.server("calm")
+        work, command = self.agent(s)
+        s.tmux("new-window", "-d", command)
+        term = s.attach()
+        for _ in range(3):
+            work.touch()
+            time.sleep(0.3)
+            work.unlink()
+            term.read(11)
+            self.assertEqual(self.flag(s, 2), "00")
+
+    def test_an_agent_hidden_behind_its_interpreter(self):
+        s = self.server("hidden")
+        folder = s.home / ".hermes" / "bin"
+        folder.mkdir(parents=True)
+        (folder / "sh").symlink_to("/bin/sh")
+        s.tmux("new-window", "-d", f"exec {folder}/sh -c 'while :; do sleep 9; done'")
+        s.attach()
+        wait(lambda: s.show("#{@zen_agent}", "main:2") == "hermes", "the name", 20)
+
+    def test_who_is_an_agent(self):
+        """The real script, with a ps that says what we want: one pane per command line."""
+        lines = {"claude --resume": "claude", "/opt/x/bin/codex": "codex", "node --no-warnings /x/bin/codex exec": "codex", "python3.11 /x/bin/hermes": "hermes",
+                 "docker exec -it box dsh headless": "dsh", "bash /x/.claude/wrap.sh": "", "ssh hermes": "", "vim pi": "", "less codex": "", "man claude": "",
+                 "docker logs -f hermes": "", "docker exec -it hermes bash": "", "tail -f codex.py": "", "node server.js codex": ""}
+        s = self.server("who")
+        for _ in list(lines)[1:]:
+            s.tmux("new-window", "-d", "exec sleep 99")
+        ttys = s.tmux("list-panes", "-a", "-F", "#{pane_tty}").splitlines()
+        (s.home / "bin").mkdir()
+        (s.home / "bin/ps").write_text("#!/bin/sh\ncat <<'X'\n" + "\n".join(f"{t[5:]} 7 7 {line}" for t, line in zip(ttys, lines)) + "\nX\n")
+        (s.home / "bin/ps").chmod(0o755)
+        env = {**s.env, "TMUX": s.show("#{socket_path},#{pid},0"), "TMPDIR": str(s.home), "PATH": f"{s.home}/bin:{s.env['PATH']}"}
+        subprocess.run(["bash", str(s.home / ".tmux/scripts/agents.sh")], env=env, check=True)
+        self.assertEqual(dict(zip(lines, [a[1:] for a in s.tmux("list-panes", "-a", "-F", "=#{@zen_agent}").splitlines()])), lines)
+
+    def test_a_tab_is_named_after_the_task(self):
+        s = self.server("name")
+        work, command = self.agent(s)
+        s.tmux("new-window", "-d", f"printf '\\033]2;✳ Mend the gate, then test\\007'; exec {command}")
+        s.attach()
+        wait(lambda: s.show("#{window_name}", "main:2") == "Mend the gate, then test", "the name", 20)
+        s.tmux("new-window", "-d", "-n", "mine", command)
+        time.sleep(8)
+        self.assertEqual(s.show("#{window_name}", "main:3"), "mine", "a name you gave stays")
+
+
+class Machines(Case):
+    def fake_ssh(self, s, script):
+        bin_ = s.home / ".local" / "bin"
+        bin_.mkdir(parents=True)
+        (bin_ / "ssh").write_text("#!/bin/sh\n" + script)
+        (bin_ / "ssh").chmod(0o755)
+
+    def test_go_opens_once_and_comes_back_after_a_loss(self):
+        s = self.server("go")
+        (s.home / ".config/zening").mkdir(parents=True)
+        (s.home / ".config/zening/machines").write_text(f"# mine\nitself=me@{os.uname().nodename}\nmini=me@mini.invalid --headless\nme@big.invalid\n$(evil) x\n")
+        # Connected (runs LocalCommand), lost the first time, stays the second time
+        self.fake_ssh(s, f'''echo "$@" >> {s.home}/calls
+for a; do case "$a" in LocalCommand=*) sh -c "${{a#LocalCommand=}}" ;; esac; done
+[ "$(wc -l < {s.home}/calls)" -lt 2 ] && exit 255
+sleep 60''')
+        (s.home / "calls").touch()
+        listed = subprocess.run([str(s.home / ".tmux/scripts/zen.sh"), "list"], env=s.env, capture_output=True, text=True).stdout
+        self.assertEqual(listed, f"itself me@{os.uname().nodename}\nmini me@mini.invalid\nbig me@big.invalid\n")
+        term = s.attach()
+        term.send(ghostty_keys()["alt+s"])
+        term.read(1)
+        term.send(b"1")
+        wait(lambda: s.show("#{window_name}") == "mini", "the window of mini")
+        wait(lambda: len((s.home / "calls").read_text().splitlines()) == 2, "the second connection")
+        s.tmux("select-window", "-t", "main:1")
+        term.send(ghostty_keys()["alt+s"])
+        term.read(1)
+        term.send(b"1")
+        wait(lambda: s.show("#{window_name}") == "mini", "the same window")
+        self.assertEqual(s.show("#{session_windows}"), "2")
+
+    def test_ssh_label_is_the_host_not_the_command(self):
+        for args, label in (("me@a.invalid", "me@a.invalid"), ("-t -p 22 b.invalid uptime -x", "b.invalid"), ("-o X=1 -tt -i k c", "c")):
+            done = subprocess.run(["bash", "-c", f'''ps() {{ echo "7 ssh {args}"; }}; export -f ps; bash {REPO}/scripts/ssh_label.sh 7'''],
+                                  capture_output=True, text=True)
+            self.assertEqual(done.stdout, label)
+
+
+class Status(Case):
+    def test_a_folder_name_is_never_run(self):
+        s = self.server("quote", None)
+        folder = s.home / "a b $(touch ran) 'c"
+        folder.mkdir()
+        (s.home / "sh.sh").write_text(f"cd {s.home}/a*b* && exec /bin/sh")
+        s.start(f"/bin/sh {s.home}/sh.sh")
+        term = s.attach()
+        shown = lambda: re.sub(rb"\x1b(\[[0-9;?]*[a-zA-Z]|\(B)", b"", term.seen)
+        wait(lambda: b"dir: a b $(touch ran) 'c" in shown(), "the folder in the pane header", 15)
+        self.assertEqual([p for p in s.home.rglob("ran")] + [p for p in Path.cwd().glob("ran")], [])
+
+    def test_numbers(self):
+        s = self.server("stats", None)
+        run = lambda: subprocess.run(["bash", str(REPO / "scripts/status_stats.sh")], env={**s.env, "TMPDIR": str(s.home)}, capture_output=True, text=True)
+        run()
+        time.sleep(4.2)
+        done = run()
+        self.assertEqual(done.stderr, "")
+        plain = re.sub(r"#\[[^]]*\]", "", done.stdout)
+        self.assertRegex(plain, r"^CPU +\d+% │ (UMA|RAM) [\d.]+[MG]/[\d.]+[MG] \d+%( │ GPU +\d+%)?( │ VRAM [\d.]+[MG]/[\d.]+[MG] \d+%)?$")
+
+
+if __name__ == "__main__":
+    unittest.main()

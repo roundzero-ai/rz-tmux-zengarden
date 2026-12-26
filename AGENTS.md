@@ -11,7 +11,8 @@ The **source of truth for the entire ZenGarden keymap and tmux experience**:
 |---|---|
 | `tmux.conf` | tmux config: outer bindings, inner Ctrl-key layer, status bar, REMOTE mode |
 | `ghostty-keys.conf` | Ghostty single-keystroke aliases mirroring the tmux keymap |
-| `scripts/*.sh` | status bar samplers (`status_stats.sh`), SSH window labels (`ssh_label.sh`), pane border context (`pane_git.sh`) |
+| `scripts/*.sh` | who waits for you (`agents.sh`), actions behind the keys (`zen.sh`), status numbers (`status_stats.sh`), SSH window labels (`ssh_label.sh`), pane border context (`pane_git.sh`) |
+| `tests/` | end-to-end tests: a pretend terminal (`rig.py`) drives real tmux servers on private sockets |
 | `deploy.sh` | installs tmux.conf + scripts to `~/.tmux.conf` and `~/.tmux/scripts/` |
 | `README.md` | **canonical keybinding reference** for the whole ZenGarden system |
 
@@ -20,14 +21,14 @@ theme, yazi, fonts — those live in the sibling repo **tui-zening**.
 
 ## Repo relationship (read this before any change)
 
-- **tui-zening** (`github.com/roundzero-ai/tui-zening`) is the distribution
+- **tui-zening** (`github.com/roundzero-ai/rz-tui-zening`) is the distribution
   repo. Its `setup.sh` clones THIS repo from GitHub `main` into
   `.cache/tmux-zengarden` and runs `deploy.sh`, and it copies
   `ghostty-keys.conf` next to the Ghostty config it deploys.
 - Consequence: **anything pushed to `main` here reaches every machine on its
   next `setup.sh` run.** Never push unverified changes.
 - Local edits here are invisible to tui-zening until pushed — except via
-  `setup.sh --local`, which uses a sibling checkout (`../tmux-zengarden`)
+  `setup.sh --local`, which uses a sibling checkout (`../rz-tmux-zengarden`)
   instead of the GitHub cache. Use that to test cross-repo changes end-to-end
   before pushing.
 - tui-zening's README intentionally does NOT duplicate the keymap tables; it
@@ -45,7 +46,10 @@ A binding change is not done until all of these (all in this repo) agree:
    (Ctrl+Space); modifier math Ctrl=4, Alt=2, base=1 → Ctrl=`;5u`,
    Ctrl+Alt=`;7u`.
 4. `README.md` — outer table, inner Ctrl-layer table, and Ghostty shortcut
-   table.
+   table; and the key sheet in `scripts/zen.sh` (`prefix ?`).
+
+The tests check that every Ghostty key has its binding in both layers. Keys to
+leave alone, because shells and agents use them: Alt+b/f/d/t/o/v/m, Alt+Enter.
 
 Style rules:
 
@@ -58,10 +62,11 @@ Style rules:
 ## Workflow
 
 1. Edit.
-2. Run `bash verify.sh` — syntax check, shellcheck (if installed), and a real
-   tmux parse of `tmux.conf` on an isolated socket. **Must pass.**
+2. Run `bash verify.sh` — syntax, shellcheck (if installed), nothing private,
+   and the end-to-end tests (three minutes). **Must pass.** A new behaviour
+   brings a test that fails without it.
 3. For cross-repo changes (keymap, deploy interface, script names): test with
-   `bash ../tui-zening/setup.sh --local --dry-run`, and run tui-zening's
+   `bash ../rz-tui-zening/setup.sh --local --dry-run`, and run tui-zening's
    `verify.sh` too.
 4. Commit using conventional-commit style (`fix(status): …`, `feat(keys): …`,
    `docs: …`), matching existing history.
@@ -83,20 +88,25 @@ the machines themselves:
 
 | Class | Detection | Stats path | Shell |
 |---|---|---|---|
-| Apple Silicon Mac (MacBook Pro, Mac Studio) | `arm64` macOS | `top` + `vm_stat` + `ioreg` → CPU·UMA·GPU | zsh |
-| DGX Spark GB10 (UMA) | `nvidia-smi` GPU-name match | `top` + `free` + `nvidia-smi` → CPU·UMA·GPU | bash |
-| Jetson / Orin | `tegrastats` present | `tegrastats` → CPU·UMA·GPU | bash |
-| Linux + discrete NVIDIA | `nvidia-smi`, non-UMA name | `top` + `free` + `nvidia-smi` → CPU·RAM·GPU·VRAM | bash |
-| Raspberry Pi 4 (headless) | device-tree model | no GPU stats | bash |
+| Apple Silicon Mac | `arm64` macOS | `iostat` + `vm_stat` + `ioreg` → CPU·UMA·GPU | zsh |
+| DGX Spark GB10 (UMA) | `nvidia-smi` GPU-name match | `/proc` + `nvidia-smi` → CPU·UMA·GPU | bash |
+| Jetson / Orin | GPU load file in `/sys` | `/proc` + `/sys` → CPU·UMA·GPU | bash |
+| Linux + discrete NVIDIA | `nvidia-smi`, non-UMA name | `/proc` + `nvidia-smi` → CPU·RAM·GPU·VRAM | bash |
+| Raspberry Pi 4 (headless) | none of these | `/proc` → CPU·RAM | bash |
+
+tmux 3.2a, 3.4 and 3.6 are all in use; the tests run on any of them.
 
 Portability traps that have bitten before: mawk lacks `match()` third arg
-(use `sed`), BSD vs GNU `sed -i`, `tegrastats` needs `timeout` not `--count`.
+(use `sed`); the Mac's awk wants `(a ? b : c)` in parentheses in `printf`; the
+Mac's bash is 3.2 (no associative arrays); BSD vs GNU `sed -i`. In formats that
+start a shell (`#(...)`), quote with `#{q:...}`: a folder name is not a command.
 Scripts must degrade gracefully when a probe tool is missing.
 
-## Verification details
+## Public repo
 
-- `verify.sh` exits non-zero on any failure; CI runs it on every push/PR.
-- tmux parse test uses `tmux -L <socket> -f /dev/null new-session -d` +
-  `source-file tmux.conf` — config errors make `source-file` return 1.
-- `tmux.conf` requires tmux ≥ 3.x (`extended-keys`, `allow-passthrough` is
-  version-guarded with `-gq`).
+No addresses, host names, user names or names of internal services: not in
+code, docs, tests, commit messages or pull requests. Lists of machines live in
+`~/.config/zening/machines`. `verify.sh` looks for leaks.
+
+Tests never touch the user's tmux: private socket, `$TMUX` removed. Never
+restart or kill a running tmux server; agents work in it.
