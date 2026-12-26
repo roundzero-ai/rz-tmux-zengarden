@@ -1,5 +1,6 @@
 """End to end on real tmux servers with private sockets: python3 -m unittest discover -s tests"""
 
+import os
 import re
 import subprocess
 import sys
@@ -272,7 +273,7 @@ class Machines(Case):
     def test_go_opens_once_and_comes_back_after_a_loss(self):
         s = self.server("go")
         (s.home / ".config/zening").mkdir(parents=True)
-        (s.home / ".config/zening/machines").write_text("# mine\nmini=me@mini.invalid --headless\nme@big.invalid\n$(evil) x\n")
+        (s.home / ".config/zening/machines").write_text(f"# mine\nitself=me@{os.uname().nodename}\nmini=me@mini.invalid --headless\nme@big.invalid\n$(evil) x\n")
         # Connected (runs LocalCommand), lost the first time, stays the second time
         self.fake_ssh(s, f'''echo "$@" >> {s.home}/calls
 for a; do case "$a" in LocalCommand=*) sh -c "${{a#LocalCommand=}}" ;; esac; done
@@ -280,7 +281,7 @@ for a; do case "$a" in LocalCommand=*) sh -c "${{a#LocalCommand=}}" ;; esac; don
 sleep 60''')
         (s.home / "calls").touch()
         listed = subprocess.run([str(s.home / ".tmux/scripts/zen.sh"), "list"], env=s.env, capture_output=True, text=True).stdout
-        self.assertEqual(listed, "mini me@mini.invalid\nbig me@big.invalid\n")
+        self.assertEqual(listed, f"itself me@{os.uname().nodename}\nmini me@mini.invalid\nbig me@big.invalid\n")
         term = s.attach()
         term.send(ghostty_keys()["alt+s"])
         term.read(1)

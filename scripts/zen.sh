@@ -152,5 +152,6 @@ case "$command" in
     git)      git_ui ;;
     keys)     keys ;;
     list)     machines ;;
+    here)     here "${1:?ssh target}" ;;        # for sync-fleet.sh: is that this machine?
     *)        sed -n '2,/^$/s/^# \{0,1\}//p' "$0" ;;
 esac
