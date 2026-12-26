@@ -15,6 +15,7 @@
 
 set -u
 [[ -n "${TMUX:-}" ]] || exit 0
+PATH="$HOME/.local/bin:$PATH"          # a newer tmux than the system's
 
 server=${TMUX#*,}
 DIR="${TMPDIR:-/tmp}/tmux-zengarden-${UID:-$(id -u)}"

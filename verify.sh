@@ -44,7 +44,7 @@ if [[ "${1:-}" == --quick ]]; then
     echo "  skip  --quick"
 elif ! command -v tmux >/dev/null || ! command -v python3 >/dev/null; then
     fail "the tests need tmux and python3"
-elif python3 -W ignore -m unittest discover -s tests; then
+elif python3 tests/run.py; then
     pass "tests ($(tmux -V))"
 else
     fail "tests ($(tmux -V))"

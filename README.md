@@ -13,6 +13,7 @@ A clean, modern tmux setup for coding across MacBook Pro, Mac Studio, DGX Spark,
 - **Vim pane navigation**: `Alt+h/j/k/l` (no prefix) or `prefix + h/j/k/l`
 - **Smart pane splits**: bottom-quarter and right-third toggles (create or focus)
 - **Nested tmux support**: Option+0 hands all keys to the remote tmux, with a visible REMOTE mode
+- **Links that open**: Option+click, also through ssh and two layers of tmux (tmux 3.4 or newer)
 - **One rule for keys**: `Alt` for the tmux in front of you, `Ctrl+Alt` for the one on the remote machine
 - **Cross-platform**: Apple Silicon, Jetson/Orin, GB10 UMA, and Linux PCs with discrete NVIDIA GPUs
 
@@ -62,6 +63,8 @@ The list is `~/.config/zening/machines`, one per line: `[name=]ssh-target`. With
 
 ## Key Bindings
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/keyboard-dark.png"><img alt="A keyboard with the keys in colours: tabs blue, panes green, agents and machines amber, tools violet, REMOTE mode red" src="docs/img/keyboard-light.png"></picture>
+
 One rule:
 
 | Press | Acts on |
@@ -70,12 +73,13 @@ One rule:
 | `Ctrl+Option+key` | the tmux on the remote machine (over ssh); without one, the same as `Option+key` |
 | `Option+0` | REMOTE mode: all keys go to the remote tmux, until `Option+0` again |
 
-Nothing else in Ghostty: no prefix, no Shift, no F-key. (Ghostty reloads its own settings with `Cmd+Shift+,`.) Option is Alt on other keyboards. **`Option+i` draws all of it as a keyboard.** `docs/keyboard.html` is the same to click and practise.
+Nothing else in Ghostty: no prefix, no Shift, no F-key. (Ghostty reloads its own settings with `Cmd+Shift+,`.) Option is Alt on other keyboards. **`Option+i` draws all of it in the terminal:**
 
-Two things to remember it by:
+![The key page in the terminal](docs/img/terminal.png)
 
-- **The key looks like what it does.** `\` and `/` stand up: the new pane is at the side. `-` and `=` lie flat: it is below.
-- **Of two keys side by side, the left one goes back, the right one forward:** `;` `'` tab, `,` `.` pane, `[` `]` copy and paste.
+`docs/keyboard.html` is the keyboard to click and to practise with.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/remember-dark.png"><img alt="Four pictures: standing keys split to the side, lying keys below; of two keys the left goes back; hjkl in a row; the ends of the number row" src="docs/img/remember-light.png"></picture>
 
 | Agents, machines, tools | Key | | Windows and panes | Key |
 |---|---|---|---|---|
@@ -96,6 +100,15 @@ Two things to remember it by:
 **How it works.** `ghostty-keys.conf` (deployed by tui-zening as `zengarden-keys.conf`) lets Ghostty type the prefix for you. `tmux.conf` looks
 at what the pane runs: ssh, mosh, `zen ssh` or a tmux means there is a remote tmux, and the key is passed on to it. A program over ssh with no
 tmux on the remote side gets the bare keys; use `Alt` there.
+
+| Mouse | |
+|---|---|
+| `Option+click` | opens a link, also one behind a text, in the browser where you sit; over ssh without a tmux on your side it goes to the clipboard |
+| Drag / double click | copies the marked text / the word, through every layer |
+| Wheel | looks back; down to the end returns to the prompt |
+| Click | goes to that tab or pane |
+
+(Ghostty's own way to open a link is `Shift+Cmd+click` as soon as a program uses the mouse, and tmux does.)
 
 A new line in an agent's prompt: `Option+Enter`. `Shift+Enter` reaches the agent through both layers too.
 

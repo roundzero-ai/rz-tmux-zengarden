@@ -1,5 +1,6 @@
 """End to end on real tmux servers with private sockets: python3 -m unittest discover -s tests"""
 
+import base64
 import os
 import re
 import shlex
@@ -174,7 +175,16 @@ class Keys(Case):
                 self.assertEqual(count(inner), was[1] + 2)
                 term.send(b"\x1b1")
 
-    def test_one_rule_in_all_three_cases(self):
+    def test_one_rule_local(self):
+        self.one_rule("local")
+
+    def test_one_rule_far(self):
+        self.one_rule("far")
+
+    def test_one_rule_far_in_remote_mode(self):
+        self.one_rule("far, REMOTE")
+
+    def one_rule(self, case):
         """Alt: the tmux in front. Ctrl+Alt: the far one, without one the same as Alt. REMOTE: both the far one.
         And no key ever ends up as text in the program."""
         keys = {k: v for k, v in ghostty_keys().items() if k.split("+")[-1] not in "gesriq0"}       # popups and menus, see below
@@ -184,54 +194,56 @@ class Keys(Case):
         shape = "#{window_id} #{window_index} #{pane_id} #{pane_index} #{window_panes} #{window_zoomed_flag} #{pane_in_mode} #{session_windows}"
         sizes = " #{pane_width}x#{pane_height} of #{window_width}x#{window_height}"
         silent = {"a", "r", "x", "4", "5", "6", "7", "8", "9", "1", "right_bracket", "down", "up"}      # nothing to see from here
-        for case in ("local", "far", "far, REMOTE"):
-            inner = self.server("inner", None)
-            log, command = self.keylog(inner, "")
-            inner.start(command)
-            outer = self.inside(inner) if case != "local" else None
-            servers = [s for s in (outer, inner) if s]
-            term = servers[0].attach()
-            wait(log.exists, "the key log")
-            term.read(1)
-            if "REMOTE" in case:
-                term.send(b"\x1b[24~")
-            for combo, sent in keys.items():
-                name = combo.split("+")[-1]
-                with self.subTest(case=case, key=combo):
-                    for s in servers:       # window 2 of 3, its left pane active
-                        first = s.tmux("list-windows", "-F", "#{window_id}#{?@first,!,}").splitlines()
-                        first = next((w[:-1] for w in first if w.endswith("!")), first[0])
-                        s.tmux("set-option", "-w", "-t", first, "@first", "1")
-                        main = s.tmux("list-panes", "-t", first, "-F", "#{pane_id}#{?@main,!,}").splitlines()
-                        main = next((p[:-1] for p in main if p.endswith("!")), main[0])
-                        s.tmux("set-option", "-p", "-t", main, "@main", "1")
-                        s.tmux("copy-mode", "-q", "-t", main)
-                        s.tmux("kill-window", "-a", "-t", first)
-                        s.tmux("kill-pane", "-a", "-t", main)
-                        s.tmux("split-window", "-d", "-h", "-t", main, "sleep 999")
-                        s.tmux("swap-pane", "-d", "-s", f"{first}.1", "-t", main, check=False)
-                        s.tmux("select-pane", "-t", main)
-                        s.tmux("new-window", "-d", "-b", "-t", first, "sleep 999")
-                        s.tmux("new-window", "-d", "-a", "-t", first, "sleep 999")
-                        s.tmux("select-window", "-t", "main:1")
-                        s.tmux("select-window", "-t", first)
-                        s.tmux("select-pane", "-t", main)
-                    term.read(0.2)
-                    typed, before = log.read_text(), [s.show(shape + sizes) for s in servers]
-                    term.send(sent)
-                    term.read(0.3)
-                    if name == "x":
-                        term.send(b"n")
-                    after = [s.show(shape + sizes) for s in servers]
-                    self.assertEqual(log.read_text(), typed, "typed into the program")
-                    want = servers[0] if case == "local" or (case == "far" and "ctrl" not in combo) else inner
-                    # A split outside makes the inner one smaller: that alone is no action in there
-                    acted = lambda s, a, b: a != b and (s is outer or a.split(" of ")[1] == b.split(" of ")[1] or a.split(" ")[:8] != b.split(" ")[:8])
-                    changed = [s for s, a, b in zip(servers, before, after) if acted(s, a, b)]
-                    if changed or name not in silent | {"2", "h"}:
-                        self.assertEqual(changed, [want])
-            for s in reversed(servers):
-                s.close()
+        inner = self.server("inner", None)
+        log, command = self.keylog(inner, "")
+        inner.start(command)
+        outer = self.inside(inner) if case != "local" else None
+        servers = [s for s in (outer, inner) if s]
+        term = servers[0].attach()
+        wait(log.exists, "the key log")
+        term.read(1)
+        if "REMOTE" in case:
+            term.send(b"\x1b[24~")
+        for combo, sent in keys.items():
+            name = combo.split("+")[-1]
+            with self.subTest(case=case, key=combo):
+                for s in servers:       # window 2 of 3, its left pane active
+                    first = s.tmux("list-windows", "-F", "#{window_id}#{?@first,!,}").splitlines()
+                    first = next((w[:-1] for w in first if w.endswith("!")), first[0])
+                    s.tmux("set-option", "-w", "-t", first, "@first", "1")
+                    main = s.tmux("list-panes", "-t", first, "-F", "#{pane_id}#{?@main,!,}").splitlines()
+                    main = next((p[:-1] for p in main if p.endswith("!")), main[0])
+                    s.tmux("set-option", "-p", "-t", main, "@main", "1")
+                    s.tmux("copy-mode", "-q", "-t", main)
+                    s.tmux("kill-window", "-a", "-t", first)
+                    s.tmux("kill-pane", "-a", "-t", main)
+                    s.tmux("split-window", "-d", "-h", "-t", main, "sleep 999")
+                    s.tmux("swap-pane", "-d", "-s", f"{first}.1", "-t", main, check=False)
+                    s.tmux("select-pane", "-t", main)
+                    s.tmux("new-window", "-d", "-b", "-t", first, "sleep 999")
+                    s.tmux("new-window", "-d", "-a", "-t", first, "sleep 999")
+                    s.tmux("select-window", "-t", "main:1")
+                    s.tmux("select-window", "-t", first)
+                    s.tmux("select-pane", "-t", main)
+                term.read(0.2)
+                typed, before = log.read_text(), [s.show(shape + sizes) for s in servers]
+                term.send(sent)
+                end = time.time() + (0.3 if name in silent | {"2", "h"} else 3)       # a busy machine is slow
+                while time.time() < end and [s.show(shape + sizes) for s in servers] == before:
+                    term.read(0.1)
+                term.read(0.2)
+                if name == "x":
+                    term.send(b"n")
+                after = [s.show(shape + sizes) for s in servers]
+                self.assertEqual(log.read_text(), typed, "typed into the program")
+                want = servers[0] if case == "local" or (case == "far" and "ctrl" not in combo) else inner
+                # A split outside makes the inner one smaller: that alone is no action in there
+                acted = lambda s, a, b: a != b and (s is outer or a.split(" of ")[1] == b.split(" of ")[1] or a.split(" ")[:8] != b.split(" ")[:8])
+                changed = [s for s, a, b in zip(servers, before, after) if acted(s, a, b)]
+                if changed or name not in silent | {"2", "h"}:
+                    self.assertEqual(changed, [want])
+        for s in reversed(servers):
+            s.close()
 
     def test_popups_and_menus_follow_the_same_rule(self):
         s = self.server("popup")
@@ -287,6 +299,154 @@ class Keys(Case):
         before = [s.tmux("show-options", "-s"), s.tmux("show-options", "-g"), s.tmux("list-keys")]
         self.assertEqual(s.tmux("source-file", str(s.home / ".tmux.conf")), "")
         self.assertEqual([s.tmux("show-options", "-s"), s.tmux("show-options", "-g"), s.tmux("list-keys")], before)
+
+
+class Mouse(Case):
+    """Clicks, wheel, copying and links, as a real terminal sends them, in the three cases of the keys."""
+
+    LINES = "for i in $(seq 1 80); do echo line-$i; done; echo alpha bravo-charlie delta; printf '\\033]8;;https://example.com/a?b=1&c=(2)\\033\\\\hidden link\\033]8;;\\033\\\\\\n'; echo 'see https://example.org/x_(y), or https://example.net/z.'"
+
+    def mouse(self, term, x, y, button=0, up=True):
+        term.send(b"\x1b[<%d;%d;%dM" % (button, x, y))
+        if up:
+            term.send(b"\x1b[<%d;%d;%dm" % (button, x, y))
+
+    def find(self, s, text, outer=None):
+        """Column and row on the terminal of a text in the pane of s."""
+        rows = s.tmux("capture-pane", "-p").split("\n")
+        y = max(i for i, row in enumerate(rows) if text in row and "echo" not in row)
+        x = rows[y].index(text)
+        for t in {s, outer} - {None}:
+            left, top = map(int, t.show("#{pane_left} #{pane_top}").split())
+            x, y = x + left, y + top + 2          # two status lines on top
+        return x + 1, y + 1
+
+    def cases(self):
+        for case in ("local", "far", "far, REMOTE"):
+            inner = self.server("inner")
+            outer = self.inside(inner) if case != "local" else None
+            top = outer or inner
+            term = top.attach()
+            term.read(1)
+            inner.tmux("send-keys", f"clear; {self.LINES}", "Enter")
+            wait(lambda: "example.net/z" in inner.tmux("capture-pane", "-p").split("; echo")[-1], "the text")
+            term.read(0.5)
+            if "REMOTE" in case:
+                term.send(b"\x1b[24~")
+            yield case, term, top, inner, outer
+            for s in {top, inner}:
+                s.close()
+
+    def test_wheel_drag_and_double_click(self):
+        for case, term, top, inner, outer in self.cases():
+            copied = lambda text: base64.b64encode(text.encode()) in term.seen
+            # Wheel up looks back, wheel down comes back to the prompt
+            for _ in range(3):
+                self.mouse(term, 20, 20, 64, up=False)
+            wait(lambda: inner.show("#{pane_in_mode} #{e|>:#{scroll_position},0}") == "1 1", "looking back")
+            if outer:
+                self.assertEqual(outer.show("#{pane_in_mode}"), "0")
+            for _ in range(5):
+                self.mouse(term, 20, 20, 65, up=False)
+            wait(lambda: inner.show("#{pane_in_mode}") == "0", "the prompt again")
+            # Drag over a text: in the clipboard of the terminal outside, and no selection left
+            x, y = self.find(inner, "bravo-charlie", outer)
+            term.seen = b""
+            term.send(b"\x1b[<0;%d;%dM" % (x, y))
+            for step in (3, 8, 12):
+                term.send(b"\x1b[<32;%d;%dM" % (x + step, y))
+            term.send(b"\x1b[<0;%d;%dm" % (x + 12, y))
+            wait(lambda: copied("bravo-charlie"), "the copied text outside")
+            wait(lambda: inner.show("#{pane_in_mode}") == "0", "the end of the selection")
+            # Double click: the word
+            x, y = self.find(inner, "delta", outer)
+            time.sleep(0.6)
+            term.seen = b""
+            term.send((b"\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (x + 1, y, x + 1, y)) * 2)
+            wait(lambda: copied("delta"), "the copied word outside")
+
+    def test_a_click_chooses_a_pane_and_a_tab(self):
+        for case, term, top, inner, outer in self.cases():
+            inner.tmux("split-window", "-h", "exec sleep 99")
+            inner.tmux("new-window", "-d", "exec sleep 99")
+            top.tmux("new-window", "-d", "exec sleep 99")
+            term.read(0.5)
+            for x, pane in ((20, "1"), (150, "2"), (20, "1")):
+                self.mouse(term, x, 20)
+                wait(lambda: inner.show("#{pane_index}") == pane, f"pane {pane}")
+            servers = [(inner, 3 + int(outer.show("#{pane_top}")) if outer else 1)] + ([(outer, 1)] if outer else [])
+            for s, row in servers:
+                for want in ("2", "1"):
+                    for x in range(199, 60, -4):
+                        self.mouse(term, x, row)
+                        if s.show("#{window_index}") == want:
+                            break
+                    self.assertEqual(s.show("#{window_index}"), want, "the tab under the mouse")
+
+    def test_a_program_with_a_mouse_gets_its_clicks(self):
+        for nested in (False, True):
+            with self.subTest(nested=nested):
+                s = self.server("prog", None)
+                log, command = self.keylog(s, r"\033[?1002h\033[?1006h")
+                s.start(command)
+                term = (self.inside(s) if nested else s).attach()
+                wait(log.exists, "the key log")
+                term.read(1)
+                y = 8 if nested else 6
+                for button in (0, 64, 8):       # click, wheel, Option+click where no link is
+                    self.mouse(term, 10, y, button, up=button != 64)
+                    term.read(0.4)          # longer than a double click
+                    wait(lambda: rf"\x1b[<{button};10;" in log.read_text(), f"button {button}")
+
+    def test_option_click_opens_the_link_on_this_side(self):
+        for case, term, top, inner, outer in self.cases():
+            # The browser of each side writes down what it gets; a session over ssh has none
+            for s in {top, inner}:
+                (s.home / ".local/bin").mkdir(parents=True)
+                for name in ("open", "xdg-open"):
+                    (s.home / ".local/bin" / name).write_text(f'#!/bin/sh\nprintf "%s\\n" "$1" >> {s.home}/opened\n')
+                    (s.home / ".local/bin" / name).chmod(0o755)
+                s.tmux("set-environment", "DISPLAY", ":9")
+                s.tmux("set-environment", "-gu", "SSH_CONNECTION", check=False)
+                s.tmux("set-environment", "-r", "SSH_CONNECTION")
+            opened = lambda: (top.home / "opened").read_text().splitlines() if (top.home / "opened").exists() else []
+            links = [("see https", 8, "https://example.org/x_(y)"), ("example.net", 2, "https://example.net/z")]
+            if inner.show("#{m/r:^3\\.[0-3],#{version}}") == "0":
+                links.insert(0, ("hidden link", 3, "https://example.com/a?b=1&c=(2)"))
+            for n, (text, offset, url) in enumerate(links, 1):
+                x, y = self.find(inner, text, outer)
+                self.mouse(term, x + offset, y, 8)
+                wait(lambda: len(opened()) >= n, f"{url} to open")
+                self.assertEqual(opened()[-1], url)
+            if outer:
+                self.assertFalse((inner.home / "opened").exists(), "a browser on the far machine")
+            # Over ssh without a tmux on this side: into the clipboard
+            top.tmux("set-environment", "SSH_CONNECTION", "192.0.2.1 1 192.0.2.2 22")
+            term.seen = b""
+            self.mouse(term, x + offset, y, 8)
+            wait(lambda: base64.b64encode(url.encode()) in term.seen, "the link in the clipboard")
+            self.assertEqual(len(opened()), len(links))
+
+    def test_links_that_are_no_web_address_are_not_opened(self):
+        s = self.server("evil")
+        ran = s.home / "ran"
+        (s.home / ".local/bin").mkdir(parents=True)
+        for name in ("open", "xdg-open"):
+            (s.home / ".local/bin" / name).write_text(f"#!/bin/sh\ntouch {ran}\n")
+            (s.home / ".local/bin" / name).chmod(0o755)
+        term = s.attach()
+        (s.home / "t").write_text(f"\033]8;;file:///Applications/X.app\033\\app link\033]8;;\033\\\nx https://a.example/$(touch${{IFS}}{ran});touch\t{ran};'\"`touch {ran}`\n"
+                                  f"\033]8;;file:///#(touch {ran})%H$(touch {ran})';touch {ran};'\033\\odd link\033]8;;\033\\\n")
+        s.tmux("send-keys", f"clear; cat {s.home}/t", "Enter")
+        term.read(1)
+        for text in ("app link", "touch", "odd link"):
+            x, y = self.find(s, text)
+            if text == "touch":
+                (s.home / ".local/bin/open").write_text("#!/bin/sh\n")
+                (s.home / ".local/bin/xdg-open").write_text("#!/bin/sh\n")
+            self.mouse(term, x + 2, y, 8)
+            term.read(1)
+            self.assertFalse(ran.exists(), text)
 
 
 class Agents(Case):
