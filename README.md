@@ -10,7 +10,7 @@ It shows which agent waits for you, and one key takes you there: also through ss
 
 - **Who waits for you**: `●` in the tab of an agent that finished or asks something, `◐` while it works. Claude Code, Codex, OpenCode, Gemini, Aider and others, without hooks or plugins
 - **One rule for keys**: `Option` for the tmux in front of you, `Ctrl+Option` for the one on the remote machine. No prefix in Ghostty
-- **One key to a machine**: a menu of your hosts, over an ssh that comes back by itself
+- **One key to a server**: a menu of your machines, over an ssh that comes back by itself
 - **The mouse works everywhere**: click, scroll, mark to copy, and `Option+click` opens links, through every layer
 - **At a glance**: CPU, memory and GPU of a Mac, a PC with NVIDIA, a DGX Spark, a Jetson or a Raspberry Pi
 
@@ -48,13 +48,13 @@ With several coding agents open, the question is always which one needs you. The
 
 | Mark | Meaning |
 |---|---|
-| `◐` | an agent works in this window |
+| `◐` | an agent works in this tab |
 | `●` (amber) | it finished or asks something, and you have not looked since |
 
-- `Option+a` goes to the window that has waited longest; `` Option+` `` goes back.
-- `Option+w` shows all windows with a live preview.
+- `Option+a` goes to the tab that has waited longest; `` Option+` `` goes back.
+- `Option+w` shows all tabs with a live preview.
 - A tab of an agent is named after its task (the title the agent sets), not `folder>claude`.
-- A command that ran 30 s or longer marks its window too (with tui-zening's shell file).
+- A command that ran 30 s or longer marks its tab too (with tui-zening's shell file).
 
 **How it works.** `scripts/agents.sh` compares each agent's screen with the one a few seconds before. A working agent redraws
 all the time; one that waits stands still. When it stops, the script rings the **terminal bell** in that pane, unless you are
@@ -65,9 +65,9 @@ when the agent runs in a tmux on another machine, and Ghostty asks for attention
 - You hear of it 7 to 12 seconds after the agent stopped. Work shorter than two looks (up to 10 s) is not noticed.
 - Only checksums of the screen are kept (in `$TMPDIR`), never text.
 
-## Machines
+## Servers
 
-`Option+s` opens a menu of your machines. It goes to the window of that machine, or opens one with `zen ssh`, which
+`Option+s` opens a menu of your machines. It goes to the tab of that machine, or opens one with `zen ssh`, which
 tries again by itself after a lost connection (sleep, Wi-Fi, reboot); the tmux over there has kept everything.
 
 The list is `~/.config/zening/machines`, one per line: `[name=]ssh-target`. Without it, the hosts of `~/.ssh/config`. In a shell:
@@ -93,12 +93,12 @@ Nothing else in Ghostty: no prefix, no Shift, no F-key. (Ghostty reloads its own
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/remember-dark.png"><img alt="Four pictures: standing keys split to the side, lying keys below; of two keys the left goes back; hjkl in a row; the ends of the number row" src="docs/img/remember-light.png"></picture>
 
-| Agents, machines, tools | Key | | Windows and panes | Key |
+| Agents, servers, tools | Key | | Tabs and panes | Key |
 |---|---|---|---|---|
-| Next window that waits for you | `a` | | Go to window / next | `1`..`9` / `Tab` |
-| Back to the window before | `` ` `` | | New window | `c` |
-| Overview with live preview | `w` | | Move window left / right | `;` / `'` |
-| Pick a machine | `s` | | Move focus | `h` `j` `k` `l` |
+| Next tab that waits for you | `a` | | Go to tab / next | `1`..`9` / `Tab` |
+| Back to the tab before | `` ` `` | | New tab | `c` |
+| Overview with live preview | `w` | | Move tab left / right | `;` / `'` |
+| Pick a server | `s` | | Move focus | `h` `j` `k` `l` |
 | lazygit in this folder | `g` | | Split right / below | `\` / `-` |
 | Extra shell in this folder | `e` | | Third on the right / quarter below | `/` / `=` |
 | Copy mode (`v` select, `y` copy) | `[` | | Zoom / close | `z` / `x` |
@@ -134,38 +134,48 @@ in `zen keys`. No Shift. The tests press every key in the three cases: local, fa
   session   ● 1 waits  ◐ 1 works              CPU 18% │ UMA 8.2G/16G 51% │ GPU 20% │ 14:35 Fri
 ```
 
-- **Line 0** — Brand pill (left) · window tabs (right); too many for the width scroll, the active one stays in view
+- **Line 0** — Brand pill (left) · tabs (right); too many for the width scroll, the active one stays in view
 - **Line 1** — Session pill, PREFIX indicator, agents (left) · CPU · RAM/UMA · GPU · VRAM · time (right)
-- **Window tab labels**: agent → its task · idle shell → `folder` · program running → `folder>program` · SSH → `user@host`
+- **Tab labels**: agent → its task · idle shell → `folder` · program running → `folder>program` · SSH → `user@host`
 
-### Window Tab Styling
+### Colours
+
+One rule: **cool colours tell things apart, warm ones want something from you.**
+
+| | |
+|---|---|
+| Sky | in front of you, chosen: the active pane, menus, what you mark |
+| Green, violet, teal, … | the tabs by their number; green also: all is well |
+| **Amber** | look here: a tab that waits, uncommitted changes, a number from 50 % |
+| **Coral** | REMOTE mode, a number from 80 % |
+
+The prompt and the setup of tui-zening use the same colours.
+
+### Tabs
 
 Tabs use **native `#{W:...}` tmux format** for instant updates on switch — no `status-interval` delay.
 
-- **Active tab**: Nerd Font rounded pill with colored background
-- **Inactive tab**: dim colored text, no pill
+- **Active tab**: rounded pill (Nerd Font) in the colour of the tab
+- **Inactive tab**: dim text in its colour, no pill
 - **Click targets**: tabs are wrapped with explicit tmux mouse ranges for reliable click-to-switch behavior
 - **Flags**: `●` waits for you, `◐` agent works, `!` new output (not for agents and ssh, which redraw all the time), `Z` zoomed, `|…` several panes
 
 ### REMOTE mode
 
-In REMOTE mode (`Option+0`, or F12) all outer window tabs dim to grey and the brand pill swaps from blue `≋ ZenGarden` to coral `⇥ REMOTE`. The same key again brings you back.
+In REMOTE mode (`Option+0`, or F12) all outer tabs dim to grey and the brand pill swaps from blue `≋ ZenGarden` to coral `⇥ REMOTE`. The same key again brings you back.
 
 | Element | Normal mode | REMOTE mode |
 |---|---|---|
 | Brand pill | Blue `≋ ZenGarden` | Coral `⇥ REMOTE` |
-| Active tab | Per-window colored pill | Muted grey pill |
-| Inactive tabs | Dim per-window colored text | Dim grey text |
+| Active tab | Pill in the colour of the tab | Muted grey pill |
+| Inactive tabs | Dim text in the colour of the tab | Dim grey text |
 
 **Status layout:**
 - **UMA machines** (M-series Macs, Jetson/Orin, GB10 UMA): `CPU` · `UMA` · `GPU`
 - **Discrete NVIDIA GPU**: `CPU` · `RAM` · `GPU` · `VRAM`
 - **No GPU found** (Raspberry Pi): `CPU` · `RAM`
 
-**Status colors (line 1 stats):**
-- Green → normal
-- Orange → moderate (>=50%)
-- Red → high (>=80%)
+**The numbers:** green, from 50 % amber, from 80 % coral.
 
 ## Pane Borders
 
@@ -198,7 +208,7 @@ All scripts live in `scripts/` and are deployed to `~/.tmux/scripts/` by `deploy
 | Script | Called from | Purpose |
 |---|---|---|
 | `agents.sh` | `status-format[1]` | Notices when an agent stops working; marks, bell and counts (see *Who waits for you*) |
-| `zen.sh` | key bindings, `zen` in a shell | Next waiting window, machines, reconnecting ssh, lazygit, key sheet |
+| `zen.sh` | key bindings, `zen` in a shell | Next waiting tab, servers, reconnecting ssh, lazygit, key sheet |
 | `status_stats.sh` | `status-format[1]` | CPU, memory, GPU, with a short cache |
 | `ssh_label.sh` | `automatic-rename-format` | Where the ssh in a pane goes |
 | `pane_git.sh` | `pane-border-format` | Active pane: `dir`, Python env, git branch and dirty mark; inactive panes: `dir` only |

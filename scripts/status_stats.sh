@@ -26,9 +26,9 @@ fi
 number() { [[ "${1:-}" =~ ^[0-9]+$ ]]; }
 
 colour() {
-    if   (( $1 >= 80 )); then printf 'colour196'
+    if   (( $1 >= 80 )); then printf 'colour203'
     elif (( $1 >= 50 )); then printf 'colour214'
-    else                      printf 'colour82'; fi
+    else                      printf 'colour114'; fi
 }
 
 size() {

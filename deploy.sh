@@ -15,6 +15,11 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPTS="$HOME/.tmux/scripts"
 CONF="$HOME/.tmux.conf"
 
+# ✓ done   · to know   ! look here; colours only for a person (the same marks as in tui-zening)
+if [[ -t 1 ]]; then grey=$'\033[38;5;244m' green=$'\033[38;5;114m' amber=$'\033[38;5;214m' plain=$'\033[0m'; else grey='' green='' amber='' plain=''; fi
+ok()   { echo "  ${green}✓${plain} $1"; }
+note() { echo "  ${amber}!${plain} $1"; }
+
 RELOAD=false
 for arg in "$@"; do
     case "$arg" in
@@ -38,7 +43,7 @@ done
 for script in "$SCRIPTS"/*.sh; do          # retired ones
     [[ -e "$HERE/scripts/${script##*/}" ]] || rm -f "$script"
 done
-echo "    Scripts  -> $SCRIPTS"
+ok "scripts → $SCRIPTS"
 
 # Keep the config that was there if it differs; the three newest copies are enough
 if [[ -f "$CONF" ]] && ! cmp -s "$HERE/tmux.conf" "$CONF"; then
@@ -46,12 +51,12 @@ if [[ -f "$CONF" ]] && ! cmp -s "$HERE/tmux.conf" "$CONF"; then
     find "$HOME" -maxdepth 1 -name '.tmux.conf.bak.*' | sort -r | tail -n +4 | while IFS= read -r old; do rm -f "$old"; done
 fi
 put "$HERE/tmux.conf" "$CONF" 644
-echo "    Config   -> $CONF"
+ok "tmux.conf → $CONF"
 
 if ! command -v tmux >/dev/null; then
-    echo "    [!] tmux is not installed"
+    note "tmux is not installed"
 elif [[ "$RELOAD" == true ]] && tmux list-sessions >/dev/null 2>&1; then
     tmux source-file "$CONF"
-    echo "    Loaded into the running tmux"
+    ok "loaded into the running tmux"
 fi
-echo "    Keys on one page: Option+i, or: zen keys"
+echo "  ${grey}·${plain} keys on one page: Option+i, or zen keys"
