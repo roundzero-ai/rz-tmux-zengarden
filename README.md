@@ -67,6 +67,17 @@ when the agent runs in a tmux on another machine, and Ghostty asks for attention
 - You hear of it 7 to 12 seconds after the agent stopped. Work shorter than two looks (up to 10 s) is not noticed.
 - Only checksums of the screen are kept (in `$TMPDIR`), never text.
 
+### After a crash
+
+If tmux ends while Claude Code sessions are open in it (a crash, a restart of the machine), the next tmux asks once: **Bring them
+back? (y/n)**. With `y` each one gets a tab with `claude --resume`; no answer in 60 seconds means no. Later: `zen back`.
+
+- The conversations come back. Commands and helpers that were running do not, and nothing starts to work by itself.
+- Kept are the id, the folder and the name of the tab, in `~/.local/state/zengarden`, readable only by you. Never any text.
+- Not opened: a session that is open elsewhere, and one that was not started as plain `claude` (settings, a server or a folder of
+  its own): its conversation must not go to another model. Its name is shown, so you can open it yourself.
+- Not wanted: `set -g @zen_back off`.
+
 ## Servers
 
 `Option+s` opens a menu of your machines. It goes to the tab of that machine, or opens one with `zen ssh`, which
@@ -210,6 +221,7 @@ All scripts live in `scripts/` and are deployed to `~/.tmux/scripts/` by `deploy
 | Script | Called from | Purpose |
 |---|---|---|
 | `agents.sh` | `status-format[1]` | Notices when an agent stops working; marks, bell and counts (see *Who waits for you*) |
+| `back.sh` | `agents.sh`, a hook, `zen back` | Notes the open Claude sessions and brings them back (see *After a crash*) |
 | `zen.sh` | key bindings, `zen` in a shell | Next waiting tab, servers, reconnecting ssh, lazygit, key sheet |
 | `status_stats.sh` | `status-format[1]` | CPU, memory, GPU, with a short cache |
 | `ssh_label.sh` | `automatic-rename-format` | Where the ssh in a pane goes |

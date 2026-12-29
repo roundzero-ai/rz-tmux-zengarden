@@ -153,5 +153,12 @@ for window in $busy;   do [[ "$marked" == *" $window "* ]] || tmux set-option -w
 for window in $marked; do [[ "$busy"   == *" $window "* ]] || tmux set-option -wu -t "$window" @zen_busy;  done 2>/dev/null
 
 printf '%s\n%s' "$now" "$new" > "$STATE.new" && mv "$STATE.new" "$STATE"
+# A Claude session has started or ended, or a minute is over: write down which are open (back.sh). Its file comes a
+# little after the program; "not newer" and not "older", because these times may count in whole seconds.
+back="$DIR/back-${server%%,*}"
+if [[ -d "$HOME/.claude/sessions" ]] && { [[ ! "$back" -nt "$HOME/.claude/sessions" ]] || [[ -n "$(find "$back" -mmin +1 2>/dev/null)" ]]; }; then
+    : > "$back"
+    "${BASH_SOURCE[0]%/*}/back.sh" note >/dev/null 2>&1 &
+fi
 [[ -n "$rang" ]] && sleep 0.2                  # until tmux has read the bell, so it is counted now
 summary
