@@ -156,7 +156,11 @@ printf '%s\n%s' "$now" "$new" > "$STATE.new" && mv "$STATE.new" "$STATE"
 # A Claude session has started or ended, or a minute is over: write down which are open (back.sh). Its file comes a
 # little after the program; "not newer" and not "older", because these times may count in whole seconds.
 back="$DIR/back-${server%%,*}"
-if [[ -d "$HOME/.claude/sessions" ]] && { [[ ! "$back" -nt "$HOME/.claude/sessions" ]] || [[ -n "$(find "$back" -mmin +1 2>/dev/null)" ]]; }; then
+due=
+for sessions in "$HOME/.claude/sessions" "$HOME"/.claude-*/sessions; do
+    [[ -d "$sessions" ]] && { [[ ! "$back" -nt "$sessions" ]] || [[ -n "$(find "$back" -mmin +1 2>/dev/null)" ]]; } && due=1 && break
+done
+if [[ -n "$due" ]]; then
     : > "$back"
     "${BASH_SOURCE[0]%/*}/back.sh" note >/dev/null 2>&1 &
 fi
