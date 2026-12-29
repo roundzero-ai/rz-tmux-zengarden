@@ -733,7 +733,9 @@ exec -a "claude${{*:+ $*}}" {home}/play
         self.assertNotIn(b"y/n", again.seen, "it asks once")
         # One that has been opened elsewhere since is not opened twice
         self.session(0)
-        s.tmux("run-shell", f"{self.home}/.tmux/scripts/zen.sh back")
+        said = s.tmux("run-shell", f"{self.home}/.tmux/scripts/zen.sh back")
+        self.assertIn("Is open already", said)
+        self.assertNotIn("0 tabs", said)
         self.assertEqual(len(self.tabs()), 2)
 
     def test_what_was_closed_does_not_come_back(self):

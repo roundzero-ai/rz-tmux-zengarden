@@ -72,7 +72,8 @@ when the agent runs in a tmux on another machine, and Ghostty asks for attention
 If tmux ends while Claude Code sessions are open in it (a crash, a restart of the machine), the next tmux asks once: **Bring them
 back? (y/n)**. With `y` each one gets a tab with `claude --resume`; no answer in 60 seconds means no. Later: `zen back`.
 
-- The conversations come back. Commands and helpers that were running do not, and nothing starts to work by itself.
+- The conversations come back, with Remote Control where it was on. Commands and helpers that were running do not, and nothing
+  starts to work by itself: tell a session that was cut off to go on.
 - Kept are the id, the folder and the name of the tab, in `~/.local/state/zengarden`, readable only by you. Never any text.
 - Not opened: a session that is open elsewhere, and one that was not started as plain `claude` (settings, a server or a folder of
   its own): its conversation must not go to another model. Its name is shown, so you can open it yourself.

@@ -122,7 +122,7 @@ open_all() {
         fi
     done < "$BEFORE"
     rm -f "$BEFORE"
-    if (( opened == 1 )); then mark 114 ✓ "1 tab is back"; else mark 114 ✓ "$opened tabs are back"; fi
+    if (( opened == 1 )); then mark 114 ✓ "1 tab is back"; elif (( opened )); then mark 114 ✓ "$opened tabs are back"; fi
     if [[ -n "$left" ]]; then sleep 6; else sleep 1; fi
 }
 
