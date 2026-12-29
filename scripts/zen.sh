@@ -7,6 +7,7 @@
 #   zen ssh TARGET           ssh that comes back by itself after a lost connection
 #   zen git                  lazygit in this folder
 #   zen keys                 the keys on one page
+#   zen back                 bring back the Claude sessions of the last tmux
 #   zen open CLIENT PANE X Y =ROW [LINK]   the link under the mouse, for tmux.conf
 #
 # Machines: ~/.config/zening/machines, one per line: [name=]ssh-target [...]
@@ -231,6 +232,7 @@ case "$command" in
     ssh)      connect "$@" ;;
     git)      git_ui ;;
     keys)     keys ;;
+    back)     exec "${SELF%/*}/back.sh" open ;;
     open)     open_link "$@" ;;
     list)     machines ;;
     here)     here "${1:?ssh target}" ;;        # for sync-fleet.sh: is that this machine?

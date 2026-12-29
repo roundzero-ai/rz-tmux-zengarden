@@ -632,6 +632,145 @@ class Agents(Case):
         self.assertEqual(s.show("#{window_name}", "main:3"), "mine", "a name you gave stays")
 
 
+class Back(Case):
+    """tmux ends by itself, and the Claude sessions come back. Claude Code is played by a small program."""
+
+    IDS = [f"{n}{n}{n}{n}{n}{n}{n}{n}-0000-4000-8000-000000000000" for n in range(1, 7)]
+
+    def setUp(self):
+        self.s = self.server("back", None)
+        home = self.home = self.s.home
+        (home / "a, b").mkdir()
+        (home / ".local/bin").mkdir(parents=True)
+        (home / ".claude/sessions").mkdir(parents=True)
+        (home / ".claude/projects/x").mkdir(parents=True)
+        (home / "play.c").write_text("#include <unistd.h>\nint main(){for(;;)pause();}\n")
+        subprocess.run(["cc", "-o", str(home / "play"), str(home / "play.c")], check=True)
+        # Writes the file that Claude Code writes, says how it was called, and stays, under the name `claude ...`
+        (home / ".local/bin/claude").write_text(f"""#!/bin/bash
+id=$PLAY; [[ "${{1:-}}" == --resume ]] && id=$2
+echo "$PWD|$*" >> {home}/called
+printf '{{"pid":%s,"sessionId":"%s","cwd":"%s","kind":"interactive","name":"x"}}' $$ "$id" "$PWD" > {home}/.claude/sessions/$$.json
+exec -a "claude${{*:+ $*}}" {home}/play
+""")
+        (home / ".local/bin/claude").chmod(0o755)
+        self.state = home / ".local/state/zengarden"
+
+    def session(self, n, cwd=None, args="", name=None, **env):
+        """Tab with session n; returns when it is in the list."""
+        (self.home / f".claude/projects/x/{self.IDS[n]}.jsonl").write_text("{}\n")
+        play = " ".join(f"{k}={v}" for k, v in {"PLAY": self.IDS[n], **env}.items())
+        self.s.tmux("new-window", "-d", *(["-n", name] if name else []), "-c", str(cwd or self.home),
+                    f"exec env {play} {self.home}/.local/bin/claude {args}")
+        self.noted(n)
+
+    def noted(self, n, there=True):
+        now = self.state / "claude-now"
+        wait(lambda: now.exists() and (self.IDS[n] in now.read_text()) == there, f"session {n} noted: {there}", 30)
+
+    def crash(self):
+        self.s.tmux("kill-server")
+        for term in self.s.terms:
+            term.close()
+        time.sleep(0.5)
+
+    def again(self, asks=True):
+        """The next tmux and its terminal, with what it shows"""
+        term = self.s.start().attach()
+        shown = lambda: re.sub(rb"\x1b\[[0-9;?]*[A-Za-z]", b"", term.seen).decode(errors="replace")
+        if asks:
+            wait(lambda: "(y/n)" in shown(), "the question")
+        else:
+            term.read(3)
+            self.assertNotIn("(y/n)", shown())
+        return term, shown
+
+    def tabs(self):
+        return self.s.tmux("list-windows", "-F", "#{window_name}|#{b:pane_current_path}").split("\n")
+
+    def test_y_brings_them_back_each_once(self):
+        s = self.s
+        s.start().attach()
+        self.session(0, cwd=self.home / "a, b", name="mine")
+        self.session(1)
+        self.session(2, args="--settings x")
+        self.session(3, ANTHROPIC_BASE_URL="http://other")
+        self.session(4)
+        self.assertEqual([oct(p.stat().st_mode)[-3:] for p in (self.state, self.state / "claude-now")], ["700", "600"])
+        self.crash()
+        (self.home / "called").unlink()
+        (self.home / f".claude/projects/x/{self.IDS[4]}.jsonl").unlink()
+        term, shown = self.again()
+        self.assertIn("5 Claude sessions were open", shown())
+        self.assertIn("(not plain claude)", shown())
+        self.assertFalse((self.home / "called").exists(), "nothing before the answer")
+        term.send(b"y")
+        wait(lambda: "2 tabs are back" in shown(), "the end")
+        self.assertIn("Not plain claude, open it yourself", shown())
+        self.assertIn("No conversation left", shown())
+        wait(lambda: (self.home / "called").exists() and len((self.home / "called").read_text().split("\n")) == 3, "two calls")
+        self.assertEqual(sorted(line.split("|")[1] for line in (self.home / "called").read_text().split("\n")[:-1]),
+                         [f"--resume {self.IDS[0]}", f"--resume {self.IDS[1]}"])
+        self.assertEqual(len(self.tabs()), 3)
+        self.assertIn("mine|a, b", self.tabs())
+        # A second time there is nothing left to open
+        self.noted(1)
+        out = s.tmux("run-shell", f"{self.home}/.tmux/scripts/zen.sh back")
+        self.assertEqual(len(self.tabs()), 3, out)
+
+    def test_no_answer_and_n_open_nothing_and_zen_back_does_it_later(self):
+        s = self.s
+        s.start().attach()
+        self.session(0)
+        self.crash()
+        term, shown = self.again()
+        term.send(b"\r")
+        wait(lambda: "Later: zen back" in shown(), "the hint")
+        term.read(1.5)
+        self.assertEqual(len(self.tabs()), 1)
+        again = s.attach()
+        again.read(3)
+        self.assertNotIn(b"y/n", again.seen, "it asks once")
+        # One that has been opened elsewhere since is not opened twice
+        self.session(0)
+        said = s.tmux("run-shell", f"{self.home}/.tmux/scripts/zen.sh back")
+        self.assertIn("Is open already", said)
+        self.assertNotIn("0 tabs", said)
+        self.assertEqual(len(self.tabs()), 2)
+
+    def test_what_was_closed_does_not_come_back(self):
+        self.s.start().attach()
+        self.session(0)
+        self.session(1)
+        for n in (0, 1):
+            self.s.tmux("kill-window", "-t", "main:2")               # the next one moves up
+            for file in (self.home / ".claude/sessions").iterdir():      # Claude Code does that when it ends
+                if self.IDS[n] in file.read_text():
+                    file.unlink()
+            self.noted(n, there=False)
+        self.crash()
+        self.again(asks=False)
+
+    def test_without_claude_it_says_so_and_goes_on(self):
+        self.s.start().attach()
+        self.session(0)
+        self.crash()
+        (self.home / ".local/bin/claude").unlink()
+        self.s.env["PATH"] = ":".join(p for p in self.s.env["PATH"].split(":") if not (Path(p) / "claude").exists())
+        term, shown = self.again()
+        term.send(b"y")
+        wait(lambda: "Claude Code is not installed here" in shown(), "the reason")
+        self.assertEqual(len(self.tabs()), 1)
+        self.assertTrue((self.state / "claude-before").exists(), "kept for later")
+
+    def test_off_keeps_nothing(self):
+        self.s.start().attach()
+        self.session(0)
+        self.s.tmux("set", "-g", "@zen_back", "off")
+        self.s.tmux("run-shell", f"{self.home}/.tmux/scripts/back.sh note")
+        self.assertEqual(list(self.state.iterdir()), [])
+
+
 class Machines(Case):
     def fake_ssh(self, s, script):
         bin_ = s.home / ".local" / "bin"

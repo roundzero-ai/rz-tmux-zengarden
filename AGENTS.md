@@ -11,7 +11,7 @@ The **source of truth for the entire ZenGarden keymap and tmux experience**:
 |---|---|
 | `tmux.conf` | tmux config: the keys (one rule), status bar, REMOTE mode |
 | `ghostty-keys.conf` | Ghostty single-keystroke aliases mirroring the tmux keymap |
-| `scripts/*.sh` | who waits for you (`agents.sh`), actions behind the keys (`zen.sh`), status numbers (`status_stats.sh`), SSH window labels (`ssh_label.sh`), pane border context (`pane_git.sh`) |
+| `scripts/*.sh` | who waits for you (`agents.sh`), actions behind the keys (`zen.sh`), Claude sessions after a crash (`back.sh`), status numbers (`status_stats.sh`), SSH window labels (`ssh_label.sh`), pane border context (`pane_git.sh`) |
 | `tests/` | end-to-end tests: a pretend terminal (`rig.py`) drives real tmux servers on private sockets |
 | `deploy.sh` | installs tmux.conf + scripts to `~/.tmux.conf` and `~/.tmux/scripts/` |
 | `README.md` | **canonical keybinding reference** for the whole ZenGarden system |
@@ -45,7 +45,7 @@ of who installs it. Others may build on this, and on nothing else in here:
 | `ghostty-keys.conf` | a complete file for Ghostty's `config-file` |
 | `tmux.conf` | is there (how a checkout is recognised) |
 | `zen.sh here TARGET` | exit status 0 if that is this machine |
-| `zen.sh next / go / ssh / keys / list` | the commands behind `zen` |
+| `zen.sh next / go / ssh / keys / list / back` | the commands behind `zen` |
 | `~/.config/zening/machines` | the first word of a line, `[name=]target`, is read here; the rest of the line belongs to others |
 
 To change one of these, change both repos, this one first, so that the old
