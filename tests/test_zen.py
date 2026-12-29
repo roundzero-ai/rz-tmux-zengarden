@@ -650,7 +650,7 @@ class Back(Case):
         (home / ".local/bin/claude").write_text(f"""#!/bin/bash
 id=$PLAY; [[ "${{1:-}}" == --resume ]] && id=$2
 echo "$PWD|$*" >> {home}/called
-printf '{{"pid":%s,"sessionId":"%s","cwd":"%s","kind":"interactive","name":"x"}}' $$ "$id" "$PWD" > {home}/.claude/sessions/$$.json
+printf '{{"pid":%s,"sessionId":"%s","cwd":"%s","kind":"interactive","name":"x"}}' $$ "$id" "$PWD" > "${{CLAUDE_CONFIG_DIR:-{home}/.claude}}/sessions/$$.json"
 exec -a "claude${{*:+ $*}}" {home}/play
 """)
         (home / ".local/bin/claude").chmod(0o755)
@@ -717,6 +717,40 @@ exec -a "claude${{*:+ $*}}" {home}/play
         self.noted(1)
         out = s.tmux("run-shell", f"{self.home}/.tmux/scripts/zen.sh back")
         self.assertEqual(len(self.tabs()), 3, out)
+
+    def test_a_folder_of_its_own_opens_with_its_own_program(self):
+        """Never with plain claude: that would hand the conversation to another model"""
+        for name in (".claude-own", ".claude-gone", ".claude-a b"):
+            (self.home / name / "sessions").mkdir(parents=True)
+            (self.home / name / "projects/x").mkdir(parents=True)
+        program = self.home / ".local/bin/claude-own"
+        program.write_text(f"""#!/bin/bash
+echo "own|$*" >> {self.home}/own-called
+CLAUDE_CONFIG_DIR={self.home}/.claude-own exec {self.home}/.local/bin/claude "$@" --settings x
+""")
+        program.chmod(0o755)
+        s = self.s
+        s.start().attach()
+        self.session(0)
+        for n, name in ((1, ".claude-own"), (2, ".claude-gone"), (3, ".claude-a b")):
+            self.session(n, name=f"tab{n}", CLAUDE_CONFIG_DIR=f"'{self.home}/{name}'")
+            (self.home / f".claude/projects/x/{self.IDS[n]}.jsonl").rename(self.home / name / f"projects/x/{self.IDS[n]}.jsonl")
+        self.crash()
+        (self.home / "called").unlink()
+        term, shown = self.again()
+        self.assertIn("(claude-own)", shown())
+        self.assertIn("(not plain claude)", shown())
+        term.send(b"y")
+        wait(lambda: "3 tabs are back" in shown(), "the end")
+        self.assertIn("open it yourself: tab3", shown())
+        wait(lambda: (self.home / "own-called").exists() and len((self.home / "called").read_text().split("\n")) == 3, "the calls")
+        self.assertEqual((self.home / "own-called").read_text(), f"own|--resume {self.IDS[1]}\n")
+        self.assertEqual(sorted(line.split("|")[1] for line in (self.home / "called").read_text().split("\n")[:-1]),
+                         [f"--resume {self.IDS[0]}", f"--resume {self.IDS[1]} --settings x"])
+        # Without its program the tab says how, and its shell stays
+        wait(lambda: f"CLAUDE_CONFIG_DIR=~/.claude-gone claude --resume {self.IDS[2]}" in
+             s.tmux("capture-pane", "-pJ", "-t", "main:tab2").replace("\n", ""), "the hint")
+        self.assertIn("tab2", s.tmux("list-windows", "-F", "#{window_name}"))
 
     def test_no_answer_and_n_open_nothing_and_zen_back_does_it_later(self):
         s = self.s

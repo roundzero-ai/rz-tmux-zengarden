@@ -75,8 +75,10 @@ back? (y/n)**. With `y` each one gets a tab with `claude --resume`; no answer in
 - The conversations come back, with Remote Control where it was on. Commands and helpers that were running do not, and nothing
   starts to work by itself: tell a session that was cut off to go on.
 - Kept are the id, the folder and the name of the tab, in `~/.local/state/zengarden`, readable only by you. Never any text.
-- Not opened: a session that is open elsewhere, and one that was not started as plain `claude` (settings, a server or a folder of
-  its own): its conversation must not go to another model. Its name is shown, so you can open it yourself.
+- Each opens with its own program, so that no conversation goes to another model: what lies in `~/.claude` with plain `claude`; what lies
+  in a folder of its own, `~/.claude-NAME` (`CLAUDE_CONFIG_DIR`), with your program or alias `claude-NAME`.
+- Not opened: a session that is open elsewhere, and one in `~/.claude` that was not started as plain `claude` (settings or a server of
+  its own). Its name is shown, so you can open it yourself.
 - Not wanted: `set -g @zen_back off`.
 
 ## Servers
