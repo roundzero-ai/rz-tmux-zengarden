@@ -712,6 +712,20 @@ class Boundary(Case):
 
 
 class Status(Case):
+    def test_a_second_window_of_another_height_does_not_end_the_server(self):
+        # Before 3.8 tmux ends itself here ("tty_clamp_area: y too big", tmux #5268): status lines at the top, and
+        # a terminal two lines lower than the one used last, which would show the session moved up by a line
+        s = self.server("heights", None)
+        s.start("sleep 999")
+        s.attach(200, 54)
+        s.attach(200, 56).send(b" ")
+        s.tmux("new-window", r"i=0; while [ $i -lt 80 ]; do echo $i; i=$((i+1)); done; sleep 1;"
+                             r"printf '\033[2J\033[1;40r\033[H'; sleep 1; printf '\033[r\033[J'; exec sleep 999")
+        time.sleep(3)
+        self.assertEqual(s.show("#{session_windows} #{session_attached}"), "2 2")
+        old = re.match(r"3\.[0-7]", s.show("#{version}"))
+        self.assertEqual(s.show("#{window_height}"), "52" if old else "54")
+
     def test_the_colour_says_which_tab_and_the_mark_what_it_does(self):
         s = self.server("marks", None)
         s.start("sleep 999")
